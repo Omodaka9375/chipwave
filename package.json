@@ -1,0 +1,57 @@
+{
+  "name": "chipwave",
+  "version": "1.0.0",
+  "description": "Endless procedural chiptune in one JavaScript file. No audio files, no dependencies, no network.",
+  "main": "chipwave.js",
+  "module": "chipwave.js",
+  "types": "chipwave.d.ts",
+  "unpkg": "chipwave.js",
+  "jsdelivr": "chipwave.js",
+  "exports": {
+    ".": {
+      "types": "./chipwave.d.ts",
+      "import": "./chipwave.js",
+      "require": "./chipwave.js",
+      "default": "./chipwave.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "chipwave.js",
+    "chipwave.d.ts",
+    "README.md",
+    "LICENSE"
+  ],
+  "keywords": [
+    "chiptune",
+    "8-bit",
+    "generative",
+    "procedural",
+    "music",
+    "radio",
+    "endless",
+    "web-audio",
+    "chipwave"
+  ],
+  "scripts": {
+    "test": "node tools/smoke.js",
+    "demo": "node tools/serve.js"
+  },
+  "author": {
+    "name": "Branislav Đalić",
+    "email": "branislav.djalic@gmail.com"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/bdjalic/chipwave.git"
+  },
+  "homepage": "https://bdjalic.github.io/chipwave/demo/",
+  "bugs": {
+    "url": "https://github.com/bdjalic/chipwave/issues"
+  },
+  "license": "MIT",
+  "engines": {
+    "node": ">=14"
+  },
+  "sideEffects": false
+}

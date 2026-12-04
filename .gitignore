@@ -1,0 +1,7 @@
+# edit-tool scratch files
+.git-commit-msg.tmp
+
+# editor / OS noise
+.DS_Store
+Thumbs.db
+*.swp

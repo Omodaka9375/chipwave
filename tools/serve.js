@@ -1,0 +1,40 @@
+/* Minimal loopback static server for the demo. No dependencies.
+ * Run: node tools/serve.js   then open http://localhost:8123/demo/
+ */
+"use strict";
+var http = require("http");
+var fs = require("fs");
+var path = require("path");
+
+var ROOT = path.join(__dirname, "..");
+var PORT = process.env.PORT || 8123;
+
+var MIME = {
+  ".html": "text/html; charset=utf-8",
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".json": "application/json",
+  ".md": "text/markdown; charset=utf-8"
+};
+
+http.createServer(function (req, res) {
+  var url = decodeURIComponent(req.url.split("?")[0]);
+  if (url === "/" || url === "/demo/" || url === "/demo") url = "/demo/index.html";
+  var file = path.normalize(path.join(ROOT, url));
+  if (!file.toLowerCase().startsWith(ROOT.toLowerCase())) {
+    res.writeHead(403); return res.end("forbidden");
+  }
+  fs.stat(file, function (serr, st) {
+    if (!serr && st.isDirectory()) file = path.join(file, "index.html");
+    fs.readFile(file, function (err, buf) {
+      if (err) { res.writeHead(404); return res.end("not found: " + url); }
+      res.writeHead(200, {
+        "Content-Type": MIME[path.extname(file).toLowerCase()] || "application/octet-stream",
+        "Cache-Control": "no-store"
+      });
+      res.end(buf);
+    });
+  });
+}).listen(PORT, "127.0.0.1", function () {
+  console.log("demo at http://localhost:" + PORT + "/demo/");
+});

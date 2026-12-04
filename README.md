@@ -1,0 +1,99 @@
+# Chipwave
+
+Endless procedural chiptune in one JavaScript file. No audio files, no sample
+data, no dependencies, no network. The station writes its own music live from
+a seed and a small music model: drums, bass, arpeggios, lead lines, sections,
+fills and echo. The same seed always plays the same music, note for note.
+
+```html
+<script src="chipwave.js"></script>
+<script>
+  var radio = Chipwave.create();
+  radio.play();          // endless. it never repeats a bar.
+</script>
+```
+
+Or with npm:
+
+```text
+npm i chipwave
+```
+
+```js
+import Chipwave from "chipwave";
+const radio = Chipwave.create({ seed: "dawn patrol" });
+radio.play();
+```
+
+## Commands
+
+| call | what it does |
+| --- | --- |
+| `play()` | start the station (returns a promise; call from a click for autoplay rules) |
+| `stop()` | silence |
+| `toggle()` | play or stop |
+| `next()` | next track in the queue. The queue is a pure function of the seed |
+| `random()` | jump to a brand new seed |
+| `up()` / `down()` | volume up or down by 0.1 (pass a number for another step) |
+| `setVolume(v)` | 0 to 1 |
+| `setMuted(b)` | mute without losing the level |
+| `setTempo(bpm)` | 80 to 180, live |
+| `setSeed(v)` | number or string. Same seed, same station |
+| `tune({key, scale, tempo})` | pick the key (0-11, C=0) and scale by name |
+| `state()` | a plain object: track, key, bpm, progression, bar, section, seed |
+| `stats()` | notes played, bars played, playing |
+| `analyser()` | the AnalyserNode, for meters and scopes |
+| `on(event, fn)` / `off(event, fn)` | events: `play`, `stop`, `track` |
+| `dispose()` | stop and close the audio context |
+
+## How the music works
+
+Every track is a pure function of a 32 bit seed, through a mulberry32
+generator. The seed picks a scale, a key, a chord family and a full set of
+performance habits, so two tracks sound like different records, not the same
+record in a different order:
+
+- each track opens with its own intro: drone, arp only, bass and hats, or a
+  soft build. Four shapes, chosen by the seed.
+- each track walks its own eight bar arrangement template (five variants), so
+  the story of the track differs too.
+- the chord line redraws every eight bars from the same family, so the
+  harmony moves but never loops exactly.
+- three pulse wave voices (12.5%, 25%, 50% duty), a triangle pad chord in
+  some sections, optional detune per note, ghost drum notes, and tiny high
+  sparkle blips. All of it driven by the seed.
+- drums use square blip kick, noise snare, bandpass hats, with fills every
+  eighth bar in build sections.
+- a master compressor (where the engine has one), a lowpass that opens and
+  closes per section, and a tempo synced echo on the lead and arps.
+
+Volume 0.75, tempo 125, seed `"chipwave"` if you pass nothing at all. Tempo lives in an 80-180 bpm box.
+
+## Using it from a CDN
+
+```html
+<script src="https://unpkg.com/chipwave/chipwave.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chipwave/chipwave.js"></script>
+```
+
+## Keyboard shortcut demo
+
+The demo folder has a ready page with a scope, transport buttons and volume.
+Run it with:
+
+```text
+node tools/serve.js
+```
+
+then open <http://localhost:8123/demo/>.
+
+## One file, six voices, no deps
+
+`chipwave.js` is one UMD file that works as a script tag, an AMD module or a
+CommonJS require, and it is the whole package. It uses only Web Audio, so it
+runs in every modern browser. Node has no Web Audio, but the music model is
+still fully testable there (see `tools/smoke.js`).
+
+## License
+
+MIT.

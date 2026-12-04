@@ -1,0 +1,590 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CHIPWAVE.JS - endless chiptune radio</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0A0B14;
+    --panel: #10121F;
+    --panel2: #14172A;
+    --line: #2A2D45;
+    --line2: #3A3E5E;
+    --txt: #E4E6F2;
+    --dim: #6B6F8E;
+    --cyan: #52E3E1;
+    --mag: #F056C7;
+    --amber: #FFB84D;
+    --green: #6EE7A0;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--bg); }
+  body {
+    margin: 0; min-height: 100vh;
+    background:
+      repeating-conic-gradient(#0d0e1a 0% 25%, transparent 0% 50%) 0 0 / 8px 8px,
+      var(--bg);
+    color: var(--txt);
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 13px; line-height: 1.45;
+    display: flex; justify-content: center;
+    padding: 20px 14px 48px;
+  }
+  .machine { width: min(1000px, 100%); }
+
+  .bezel {
+    background: var(--panel);
+    border: 2px solid var(--line2);
+    box-shadow: 6px 6px 0 #050510;
+  }
+  .bezel + .bezel { margin-top: 12px; }
+
+  /* one masthead: title, on-air lamp, uptime */
+  .mast {
+    display: flex; align-items: baseline; gap: 14px;
+    padding: 10px 16px;
+    border-bottom: 2px solid var(--line);
+    font-family: "Silkscreen", monospace;
+  }
+  .mast .title { color: var(--cyan); font-size: 15px; letter-spacing: 1px; }
+  .mast .tag { color: var(--dim); font-size: 11px; }
+  .mast .live {
+    font-size: 9px; color: var(--mag);
+    border: 1px solid var(--mag); padding: 2px 5px;
+  }
+  .mast .live.off { color: var(--dim); border-color: var(--line2); }
+  .mast .clock { margin-left: auto; color: var(--amber); font-size: 12px; }
+  .mast .clock span { color: var(--dim); font-size: 10px; margin-right: 6px; }
+
+  /* the scope IS the info panel: track, genre, tempo, key, section painted on it */
+  .scope-col { padding: 12px 12px 0; border-bottom: 2px solid var(--line); }
+  canvas.scope {
+    display: block; width: 100%; height: 170px;
+    background: #070810; border: 2px solid var(--line);
+  }
+
+  /* pattern grid: note names, per-channel colors, column playhead */
+  /* genre tag cloud: click to lock the station to one band */
+  .genres {
+    display: flex; flex-wrap: wrap; gap: 5px;
+    padding: 0 12px 10px;
+  }
+  .genres .tag {
+    font-family: "Silkscreen", monospace; font-size: 9px; letter-spacing: 1px;
+    color: var(--dim); background: var(--panel2);
+    border: 1px solid var(--line); padding: 3px 7px; cursor: pointer;
+    text-transform: uppercase;
+  }
+  .genres .tag:hover { border-color: var(--cyan); color: var(--cyan); }
+  .genres .tag.locked { background: var(--green); border-color: var(--green);
+    color: #04220f; }
+  .genres .tag .lo { color: inherit; opacity: 0.55; margin-left: 4px; }
+
+  .grid {
+    display: grid;
+    grid-template-columns: 34px repeat(16, 1fr);
+    border: 2px solid var(--line);
+    background: #070810;
+    font-size: 11px;
+    margin: 0 12px 12px;
+  }
+  .cell {
+    padding: 3px 4px; border-right: 1px solid #141628;
+    border-bottom: 1px solid #141628;
+    color: #3d4066; white-space: nowrap; overflow: hidden;
+  }
+  .cell.ch { color: var(--dim); background: var(--panel2);
+    font-family: "Silkscreen", monospace; font-size: 9px; }
+  .cell.beat { background: #0b0d1c; }
+  .cell .on { color: var(--txt); }
+  .cell .on.c-lead { color: var(--mag); }
+  .cell .on.c-arp  { color: var(--cyan); }
+  .cell .on.c-bass { color: var(--green); }
+  .cell .on.c-drum { color: var(--amber); }
+  .cell.play { background: #1b1f3d; }
+
+  /* transport: one line, thumbs ride at the end */
+  .transport {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
+    padding: 10px 12px;
+  }
+  button {
+    font-family: "Silkscreen", monospace; font-size: 11px; letter-spacing: 1px;
+    color: var(--txt); background: var(--panel2);
+    border: 2px solid var(--line2);
+    padding: 8px 12px; cursor: pointer;
+    box-shadow: 3px 3px 0 #050510;
+  }
+  button:hover { border-color: var(--cyan); color: var(--cyan); }
+  button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #050510; }
+  button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+  button.primary { background: var(--cyan); color: #062020; border-color: var(--cyan); }
+  button.primary:hover { background: #7df0ee; color: #062020; }
+  button.primary.playing { background: var(--mag); border-color: var(--mag); color: #2b0720; }
+  button.saved { background: var(--green); border-color: var(--green); color: #04220f; }
+  button.saved:hover { background: #8ff0b8; color: #04220f; border-color: var(--green); }
+  button.icon { padding: 8px 10px; }
+  .rate { margin-left: auto; display: flex; gap: 5px; }
+  .thumb { padding: 4px 8px; font-size: 9px; line-height: 1; box-shadow: 2px 2px 0 #050510; }
+  .thumb.lit { background: var(--amber); border-color: var(--amber); color: #241500; }
+  #btnDislike.lit { background: var(--mag); border-color: var(--mag); color: #2b0720; }
+  .vol {
+    margin-left: 12px; display: flex; align-items: center; gap: 6px;
+    font-family: "Silkscreen", monospace; font-size: 9px; color: var(--dim);
+  }
+  input[type=range] { width: 110px; accent-color: var(--cyan); }
+  input[type=range]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+  /* ---------- side deck ---------- */
+  .side { flex: 0 0 320px; display: flex; flex-direction: column; gap: 12px; }
+  .side .bezel { flex: 1 1 auto; display: flex; flex-direction: column; }
+  .side .bar {
+    display: flex; align-items: baseline; gap: 8px;
+    padding: 8px 12px; border-bottom: 2px solid var(--line);
+    font-family: "Silkscreen", monospace; font-size: 11px; letter-spacing: 1px;
+  }
+  .side .bar .title { color: var(--cyan); }
+  .side .bar .count { color: var(--dim); font-size: 9px; margin-left: auto; }
+
+  .pl { padding: 8px 12px 12px; flex: 1 1 auto; }
+  .pl .plbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .pl ul { list-style: none; margin: 0; padding: 0; }
+  .pl li {
+    display: flex; align-items: baseline; gap: 6px;
+    padding: 5px 7px; border: 1px solid var(--line); margin-bottom: 4px;
+    background: #070810; font-size: 11px;
+  }
+  .pl li:hover { border-color: var(--cyan); cursor: pointer; }
+  .pl li.now { border-color: var(--amber); }
+  .pl li .t { color: var(--amber); white-space: nowrap; overflow: hidden;
+    text-overflow: ellipsis; min-width: 0; flex: 1 1 auto; }
+  .pl li .g { color: var(--green); font-size: 9px; letter-spacing: 1px;
+    text-transform: uppercase; white-space: nowrap; flex: none; }
+  .pl li .x { color: var(--dim); background: none; border: none; padding: 0 3px;
+    box-shadow: none; font-size: 11px; }
+  .pl li .x:hover { color: var(--mag); }
+  .pl .empty { color: var(--dim); font-size: 11px; padding: 6px 0; }
+
+  .keys { padding: 10px 2px; color: var(--dim); font-size: 11px; }
+  kbd {
+    font-family: "Silkscreen", monospace; font-size: 9px;
+    border: 1px solid var(--line2); border-bottom-width: 3px;
+    padding: 1px 4px; color: var(--txt); background: var(--panel2);
+  }
+  .keys span { margin-right: 10px; white-space: nowrap; display: inline-block; margin-bottom: 4px; }
+
+  .two-col { display: flex; gap: 12px; align-items: flex-start; }
+  .two-col .main { flex: 1 1 auto; min-width: 0; }
+  @media (prefers-reduced-motion: reduce) {
+    * { animation: none !important; transition: none !important; }
+  }
+  @media (max-width: 860px) {
+    .two-col { flex-direction: column; }
+    .side { flex: 1 1 auto; width: 100%; }
+  }
+</style>
+</head>
+<body>
+<div class="machine">
+ <div class="two-col">
+  <div class="main">
+
+  <div class="bezel">
+    <div class="mast">
+      <span class="title">CHIPWAVE.JS</span>
+      <span class="tag">endless chiptune radio</span>
+      <span class="live" id="mLive">OFF AIR</span>
+      <span class="clock"><span>UP</span><b id="mUp">0:00</b></span>
+    </div>
+
+    <div class="scope-col">
+      <canvas class="scope" id="scope" width="1200" height="340"></canvas>
+    </div>
+
+    <div class="grid" id="grid" aria-hidden="true"></div>
+
+    <div class="genres" id="genres" aria-label="station genre"></div>
+
+    <div class="transport">
+      <button class="primary" id="btnPlay">PLAY</button>
+      <button id="btnRandom" title="a brand new song nobody has heard">RANDOM</button>
+      <button id="btnSave" title="keep this track in your playlist">SAVE</button>
+      <div class="vol">
+        VOL
+        <input type="range" id="vol" min="0" max="100" value="75" aria-label="volume">
+      </div>
+      <span class="rate">
+        <button class="thumb" id="btnLike" aria-label="thumbs up" title="like this track">&#9650;</button>
+        <button class="thumb" id="btnDislike" aria-label="thumbs down" title="do not like this track">&#9660;</button>
+      </span>
+    </div>
+  </div>
+
+  </div>
+
+  <div class="side">
+    <div class="bezel">
+      <div class="bar">
+        <span class="title">PLAYLIST</span>
+        <span class="count" id="plCount"></span>
+      </div>
+      <div class="pl">
+        <div class="plbar">
+          <button id="btnPlayAll" disabled>PLAY ALL</button>
+          <button id="btnClear">CLEAR</button>
+        </div>
+        <ul id="plList"></ul>
+        <div class="empty" id="plEmpty">nothing saved yet.<br>press SAVE while a track plays.</div>
+      </div>
+    </div>
+  </div>
+
+ </div>
+
+ <div class="keys">
+        <span><kbd>space</kbd> play</span>
+        <span><kbd>r</kbd> random</span>
+        <span><kbd>s</kbd> save</span>
+        <span><kbd>a</kbd> play all</span>
+   <span><kbd>+</kbd><kbd>-</kbd> rate</span>
+ </div>
+</div>
+
+<script src="chipwave.js"></script>
+<script>
+(function () {
+  "use strict";
+  var w = Chipwave.create();
+  var $ = function (id) { return document.getElementById(id); };
+  var bootTime = Date.now();
+
+  /* ---------------- playlist (localStorage) ---------------- */
+  var PL_KEY = "chipwave.playlist";
+  var pl = [];
+  try { pl = JSON.parse(localStorage.getItem(PL_KEY) || "[]"); } catch (e) { pl = []; }
+
+  function savePl() {
+    try { localStorage.setItem(PL_KEY, JSON.stringify(pl)); } catch (e) { }
+    renderPl();
+  }
+
+  function renderPl() {
+    var ul = $("plList");
+    ul.innerHTML = "";
+    $("plEmpty").style.display = pl.length ? "none" : "block";
+    $("plCount").textContent = pl.length ? pl.length : "";
+    $("btnPlayAll").disabled = !pl.length;
+    var cur = w.state().seed;
+    pl.forEach(function (t, i) {
+      var li = document.createElement("li");
+      if (t.seed === cur && w.playing) li.className = "now";
+      var title = document.createElement("span");
+      title.className = "t";
+      title.textContent = t.track;
+      var g = document.createElement("span");
+      g.className = "g";
+      g.textContent = t.genre;
+      var x = document.createElement("button");
+      x.className = "x";
+      x.setAttribute("aria-label", "remove " + t.track);
+      x.textContent = "x";
+      x.addEventListener("click", function (e) {
+        e.stopPropagation();
+        pl.splice(i, 1);
+        savePl();
+      });
+      li.appendChild(title); li.appendChild(g); li.appendChild(x);
+      li.addEventListener("click", function () {
+        playingAll = false;
+        w.setSeed(t.seed);
+        if (!w.playing) w.play();
+      });
+      ul.appendChild(li);
+    });
+  }
+
+  /* ---------------- play all: walk the playlist in order ---------------- */
+  var playingAll = false;
+  var allIndex = -1;
+
+  function playAll() {
+    if (!pl.length) return;
+    playingAll = true;
+    allIndex = -1;
+    playNextInPl();
+  }
+
+  function playNextInPl() {
+    if (!playingAll || !pl.length) { playingAll = false; return; }
+    allIndex = (allIndex + 1) % pl.length;
+    var t = pl[allIndex];
+    w.setSeed(t.seed);
+    if (!w.playing) w.play();
+  }
+
+  var realNext = w.next.bind(w);
+  w.next = function () {
+    if (playingAll) { playNextInPl(); return w; }
+    return realNext();
+  };
+
+  $("btnPlayAll").addEventListener("click", function () {
+    if (playingAll) {
+      playingAll = false;
+      $("btnPlayAll").classList.remove("saved");
+      $("btnPlayAll").textContent = "PLAY ALL";
+      return;
+    }
+    playAll();
+    $("btnPlayAll").classList.add("saved");
+    $("btnPlayAll").textContent = "STOP RUN";
+  });
+
+  $("btnSave").addEventListener("click", function () {
+    var s = w.state();
+    if (pl.some(function (t) { return t.seed === s.seed; })) return;
+    pl.push({ seed: s.seed, track: s.track, genre: s.genre, key: s.key });
+    savePl();
+    var b = $("btnSave");
+    b.classList.add("saved");
+    b.textContent = "SAVED";
+    setTimeout(function () { b.classList.remove("saved"); b.textContent = "SAVE"; }, 900);
+  });
+  $("btnClear").addEventListener("click", function () {
+    pl = []; playingAll = false;
+    $("btnPlayAll").classList.remove("saved");
+    $("btnPlayAll").textContent = "PLAY ALL";
+    savePl();
+  });
+  renderPl();
+
+  /* ---------------- transport ---------------- */
+  $("btnPlay").addEventListener("click", function () { w.toggle(); });
+  $("btnRandom").addEventListener("click", function () { w.random(); });
+  $("btnLike").addEventListener("click", function () { w.like(); });
+  $("btnDislike").addEventListener("click", function () { w.dislike(); });
+  $("vol").addEventListener("input", function (e) { w.setVolume(e.target.value / 100); });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.target.tagName === "INPUT") return;
+    if (e.code === "Space") { e.preventDefault(); w.toggle(); }
+    else if (e.key === "n") w.next();
+    else if (e.key === "r") w.random();
+    else if (e.key === "s") $("btnSave").click();
+    else if (e.key === "a") $("btnPlayAll").click();
+    else if (e.key === "[") { w.down(); syncVol(); }
+    else if (e.key === "]") { w.up(); syncVol(); }
+    else if (e.key === "+" || e.key === "=") w.like();
+    else if (e.key === "-") w.dislike();
+  });
+
+  function syncVol() { $("vol").value = Math.round(w.volume * 100); }
+
+  /* ---------------- genre tag cloud ----------------
+   * One tag per band, live bpm read inside, click to lock the station. */
+  function renderGenres() {
+    var box = $("genres");
+    box.innerHTML = "";
+    var lock = w.getGenreLock();
+    var cur = w.state().genre;
+    Chipwave.GENRES.forEach(function (g) {
+      var b = document.createElement("button");
+      b.className = "tag" + (lock === g.name ? " locked" : "");
+      var label = g.name;
+      if (g.name === cur && !lock) label += " *";
+      b.appendChild(document.createTextNode(label));
+      var span = document.createElement("span");
+      span.className = "lo";
+      span.textContent = g.lo + "-" + g.hi;
+      b.appendChild(span);
+      b.title = lock === g.name ? "unlock - station picks freely again"
+        : "lock the station to " + g.name;
+      b.addEventListener("click", function () {
+        w.setGenreLock(lock === g.name ? null : g.name);
+        renderGenres();
+        if (!w.playing) paint();
+      });
+      box.appendChild(b);
+    });
+    var unlock = document.createElement("button");
+    unlock.className = "tag" + (!lock ? " locked" : "");
+    unlock.textContent = "ALL";
+    unlock.title = "no lock - the station drifts between genres";
+    unlock.addEventListener("click", function () {
+      w.setGenreLock(null);
+      renderGenres();
+    });
+    box.appendChild(unlock);
+  }
+  renderGenres();
+  w.on("track", renderGenres);
+
+  /* ---------------- paint ---------------- */
+  function paint() {
+    var s = w.state();
+    var live = $("mLive");
+    live.textContent = w.playing ? "LIVE" : "OFF AIR";
+    live.classList.toggle("off", !w.playing);
+    var p = $("btnPlay");
+    p.textContent = s.playing ? "STOP" : "PLAY";
+    p.classList.toggle("playing", s.playing);
+    $("btnLike").classList.toggle("lit", s.rating === 1);
+    $("btnDislike").classList.toggle("lit", s.rating === -1);
+    var up = Math.floor((Date.now() - bootTime) / 1000);
+    $("mUp").textContent = Math.floor(up / 60) + ":" + ("0" + up % 60).slice(-2);
+  }
+  paint();
+  syncVol();
+  w.on("play", paint); w.on("stop", paint); w.on("track", paint); w.on("rate", paint);
+  setInterval(function () { if (w.playing) { paint(); drawGrid(); } }, 60);
+
+  /* ---------------- pattern grid: 4 channels x 16 steps ---------------- */
+  var ROWS = ["drums", "bass", "arp", "lead"];
+  var grid = $("grid");
+  var cells = [];   // cells[row][step] -> div element
+
+  (function buildGrid() {
+    for (var r = 0; r < 4; r++) {
+      var ch = document.createElement("div");
+      ch.className = "cell ch";
+      ch.textContent = ROWS[r].toUpperCase();
+      grid.appendChild(ch);
+      cells.push([]);
+      for (var st = 0; st < 16; st++) {
+        var c = document.createElement("div");
+        c.className = "cell" + (st % 4 === 0 ? " beat" : "");
+        c.textContent = "\u00B7";
+        grid.appendChild(c);
+        cells[r].push(c);
+      }
+    }
+  })();
+
+  function drawGrid() {
+    var plan = w.plan;
+    var pos = w.state().step % 16;
+    for (var r = 0; r < 4; r++) {
+      var kind = ROWS[r];
+      var arr = plan ? (kind === "drums" ? plan.drums : plan[kind]) : [];
+      for (var st = 0; st < 16; st++) {
+        var el = cells[r][st];
+        var ev = null;
+        for (var i = 0; i < arr.length; i++) {
+          if (arr[i].pos === st) { ev = arr[i]; break; }
+        }
+        el.classList.toggle("play", st === pos && w.playing);
+        if (!ev) {
+          if (el.firstChild) el.textContent = "\u00B7";
+          el.className = el.className.replace(/ c-\w+/g, "");
+          continue;
+        }
+        var label = kind === "drums"
+          ? (ev.type === "kick" ? "K" : ev.type === "snare" ? "S" : ev.type === "open" ? "O" : "h")
+          : midiName(ev.n);
+        if (el.firstChild && el.firstChild.textContent === label) continue;
+        el.innerHTML = "";
+        var sp = document.createElement("span");
+        sp.className = "on c-" + kind;
+        sp.textContent = label;
+        el.appendChild(sp);
+      }
+    }
+  }
+
+  function midiName(n) {
+    var names = ["C-", "C#", "D-", "D#", "E-", "F-", "F#", "G-", "G#", "A-", "A#", "B-"];
+    return names[n % 12] + Math.floor(n / 12);
+  }
+
+  /* ---------------- scope: audio + painted track info ---------------- */
+  var cv = $("scope"), g = cv.getContext("2d");
+  var data = null, wave = null;
+  var cache = { track: "", genre: "", bpm: "", key: "", sec: "", prog: "", seed: "" };
+
+  function syncCache() {
+    var s = w.state();
+    cache.track = s.track;
+    cache.genre = s.genre;
+    cache.bpm = s.bpm + " bpm";
+    cache.key = s.key;
+    cache.sec = s.section;
+    cache.prog = s.progression;
+    cache.seed = "seed " + s.seed + " · take " + s.take;
+  }
+
+  function drawScope() {
+    var W = cv.width, H = cv.height;
+    g.fillStyle = "#070810";
+    g.fillRect(0, 0, W, H);
+    if (w.playing) {
+      var ana = w.analyser();
+      if (!data || data.length !== ana.frequencyBinCount) {
+        data = new Uint8Array(ana.frequencyBinCount);
+        wave = new Uint8Array(ana.fftSize);
+      }
+      ana.getByteFrequencyData(data);
+      ana.getByteTimeDomainData(wave);
+
+      /* spectrum bars, cyan */
+      var bars = 80, bw = W / bars;
+      g.fillStyle = "#52E3E1";
+      for (var i = 0; i < bars; i++) {
+        var v = data[Math.floor(Math.pow(i / bars, 1.6) * 340)] / 255;
+        var h = Math.max(2, v * (H * 0.66));
+        g.globalAlpha = 0.16 + v * 0.6;
+        g.fillRect(i * bw + 1, H - h, bw - 2, h);
+      }
+      g.globalAlpha = 1;
+
+      /* waveform, magenta */
+      g.strokeStyle = "#F056C7";
+      g.lineWidth = 2.5;
+      g.beginPath();
+      for (var x = 0; x < W; x++) {
+        var y = H / 2 + ((wave[Math.floor(x / W * wave.length)] - 128) / 128) * (H * 0.38);
+        x === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+      }
+      g.stroke();
+    } else {
+      g.strokeStyle = "#141628";
+      g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+    }
+
+    /* painted-on track info */
+    syncCache();
+    g.textBaseline = "top";
+    g.font = '700 30px "Silkscreen", monospace';
+    g.fillStyle = "#FFB84D";
+    g.fillText(cache.track, 18, 16);
+    g.font = '600 19px "IBM Plex Mono", monospace';
+    g.fillStyle = "#6EE7A0";
+    var gw = g.measureText(cache.genre.toUpperCase()).width;
+    g.fillText(cache.genre.toUpperCase(), 18, 58);
+    g.fillStyle = "#6B6F8E";
+    g.fillText(cache.bpm, 18 + gw + 16, 58);
+    g.textAlign = "right";
+    g.fillStyle = "#52E3E1";
+    g.fillText(cache.key, W - 18, 16);
+    g.fillStyle = "#F056C7";
+    g.fillText(cache.sec.toUpperCase(), W - 18, 44);
+    g.fillStyle = "#6B6F8E";
+    g.font = '400 15px "IBM Plex Mono", monospace';
+    g.fillText(cache.prog, W - 18, H - 34);
+    g.font = '400 13px "IBM Plex Mono", monospace';
+    g.textAlign = "left";
+    g.fillText(cache.seed, 18, H - 30);
+    g.textAlign = "start";
+  }
+
+  (function loop() {
+    requestAnimationFrame(loop);
+    drawScope();
+  })();
+})();
+</script>
+</body>
+</html>
