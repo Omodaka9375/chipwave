@@ -43,11 +43,11 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/bdjalic/chipwave.git"
+    "url": "git+https://github.com/Omodaka9375/chipwave.git"
   },
-  "homepage": "https://bdjalic.github.io/chipwave/demo/",
+  "homepage": "https://omodaka9375.github.io/chipwave/demo/",
   "bugs": {
-    "url": "https://github.com/bdjalic/chipwave/issues"
+    "url": "https://github.com/Omodaka9375/chipwave/issues"
   },
   "license": "MIT",
   "engines": {
