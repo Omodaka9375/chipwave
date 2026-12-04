@@ -25,6 +25,23 @@ const radio = Chipwave.create({ seed: "dawn patrol" });
 radio.play();
 ```
 
+## Who is this for
+
+- **Game developers** - endless background music for jam games, roguelikes,
+  prototypes and itch.io pages. One file, no assets folder, no licenses to
+  clear. Every save code can carry a seed, so a level can ship with its own
+  soundtrack.
+- **Web developers** - a lo-fi radio that plays forever in one 52 KB script
+  tag. Good for landing pages, dashboards, offline demos and "ambience" tabs.
+- **Creative coders** - a seedable, deterministic music source for generative
+  art, live coding and visualizers. Same seed, same song, every time.
+- **Teachers and learners** - the whole thing is one readable file built on
+  plain Web Audio: oscillators, noise, envelopes, scheduling. No build step,
+  nothing to install before you can read the source.
+- **Tinkerers** - want lofi instead of chiptune, 90 instead of 140 bpm, a
+  locked genre or a custom seed? It is all one call away (see `tune`,
+  `setTempo`, `setGenreLock`, `setSeed`).
+
 ## Commands
 
 | call | what it does |
@@ -76,23 +93,11 @@ Volume 0.75, tempo 125, seed `"chipwave"` if you pass nothing at all. Tempo live
 <script src="https://cdn.jsdelivr.net/npm/chipwave/chipwave.js"></script>
 ```
 
-## Keyboard shortcut demo
-
-The demo folder has a ready page with a scope, transport buttons and volume.
-Run it with:
-
-```text
-node tools/serve.js
-```
-
-then open <http://localhost:8123/docs/>.
-
 ## One file, six voices, no deps
 
 `chipwave.js` is one UMD file that works as a script tag, an AMD module or a
 CommonJS require, and it is the whole package. It uses only Web Audio, so it
-runs in every modern browser. Node has no Web Audio, but the music model is
-still fully testable there (see `tools/smoke.js`).
+runs in every modern browser. 
 
 ## License
 
