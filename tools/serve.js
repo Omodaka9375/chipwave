@@ -1,5 +1,5 @@
 /* Minimal loopback static server for the demo. No dependencies.
- * Run: node tools/serve.js   then open http://localhost:8123/demo/
+ * Run: node tools/serve.js   then open http://localhost:8123/docs/
  */
 "use strict";
 var http = require("http");
@@ -19,7 +19,7 @@ var MIME = {
 
 http.createServer(function (req, res) {
   var url = decodeURIComponent(req.url.split("?")[0]);
-  if (url === "/" || url === "/demo/" || url === "/demo") url = "/demo/index.html";
+  if (url === "/" || url === "/docs/" || url === "/docs" || url === "/demo/" || url === "/demo") url = "/docs/index.html";
   var file = path.normalize(path.join(ROOT, url));
   if (!file.toLowerCase().startsWith(ROOT.toLowerCase())) {
     res.writeHead(403); return res.end("forbidden");
@@ -36,5 +36,5 @@ http.createServer(function (req, res) {
     });
   });
 }).listen(PORT, "127.0.0.1", function () {
-  console.log("demo at http://localhost:" + PORT + "/demo/");
+  console.log("demo at http://localhost:" + PORT + "/docs/");
 });

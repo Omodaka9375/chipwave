@@ -85,7 +85,7 @@ Run it with:
 node tools/serve.js
 ```
 
-then open <http://localhost:8123/demo/>.
+then open <http://localhost:8123/docs/>.
 
 ## One file, six voices, no deps
 
