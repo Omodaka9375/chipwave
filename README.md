@@ -1,5 +1,7 @@
 # Chipwave
 
+<img width="1075" height="533" alt="chipwave" src="https://github.com/user-attachments/assets/fd49c055-fa14-47c0-9f5b-dfc7135f2a61" />
+
 Endless procedural chiptune in one JavaScript file. No audio files, no sample
 data, no dependencies, no network. The station writes its own music live from
 a seed and a small music model: drums, bass, arpeggios, lead lines, sections,
