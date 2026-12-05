@@ -27,6 +27,7 @@
 
   var STEPS = 16;          // sixteenth notes per bar
   var LOOKAHEAD = 0.26;    // seconds scheduled ahead of the audio clock
+  var FADE_FLOOR = 0.12;   // crossfade bottom: a blend, not a dropout
   var BG_LOOKAHEAD = 1.25; // hidden tabs clamp timers to about 1 Hz
   var TICK_MS = 25;        // scheduler wake up interval
 
@@ -747,8 +748,15 @@
       if (this.ctx && this.vinyl) {
         this.vinyl.gain.setTargetAtTime(this.song.lofi ? 0.009 : 0, this.ctx.currentTime, 0.3);
       }
-      /* New track fades back in from the crossfade floor. */
-      if (this.ctx && this.bus) this.bus.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
+      /* New track fades back in over its first fadeBars bars (the same
+       * window the old track faded out over), so the boundary is a blend
+       * and not a step. */
+      if (this.ctx && this.bus) {
+        this.bus.gain.cancelScheduledValues(this.ctx.currentTime);
+        this.bus.gain.setValueAtTime(FADE_FLOOR, this.ctx.currentTime);
+        this.bus.gain.linearRampToValueAtTime(
+          1, this.ctx.currentTime + this.fadeBars * this.stepDur() * 16);
+      }
       return this;
     },
 
@@ -1068,10 +1076,13 @@
       }
     },
 
-    /* Crossfade ramp for the current track, 0..1 over the fade window. */
+    /* Crossfade ramp for the current track: 1 -> FADE_FLOOR over the fade
+     * window, evaluated so the LAST bar before the boundary actually lands
+     * on the floor (the previous +1-off-by-one left it at 25% while still
+     * sounding, which made every incoming track seem louder). */
     rampTrack: function (bar) {
       var left = this.trackEnd - bar;           // bars remaining
-      var f = Math.min(1, left / this.fadeBars);
+      var f = FADE_FLOOR + (1 - FADE_FLOOR) * Math.max(0, Math.min(1, (left - 1) / this.fadeBars));
       if (this.bus) this.bus.gain.setTargetAtTime(f, this.ctx.currentTime, this.stepDur() * 2);
     },
 
