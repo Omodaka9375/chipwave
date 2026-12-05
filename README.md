@@ -130,6 +130,10 @@ one-second timer throttling does not leave gaps between scheduler wakeups.
 
 ## Releases
 
+**1.2.1** - track transitions no longer step in loudness: the outgoing fade
+lands on a blend floor and the incoming track recovers over the fade window
+(the compressor was innocent; the gain schedule was the bug).
+
 **1.2.0** - ratings persist across reloads (localStorage, guarded), new
 `ratingsMap()` for building on the thumbs, vinyl bed toned down, and
 summing nodes pin explicit stereo so track starts no longer click.
