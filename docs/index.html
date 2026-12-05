@@ -229,7 +229,7 @@
       <button class="primary" id="btnPlay">TUNE IN</button>
       <button id="btnRandom" title="a brand new song nobody has heard">RANDOM</button>
       <button id="btnSave" title="keep this track in your playlist">SAVE</button>
-      <button id="btnShare" title="copy a link that opens the radio on this exact song">SHARE</button>
+      <button id="btnShare" title="copy a link that opens the radio on this exact song">SHARE SONG</button>
       <div class="vol">
         VOL
         <input type="range" id="vol" min="0" max="100" value="75" aria-label="volume">
@@ -429,7 +429,7 @@
       var b = $("btnShare");
       b.classList.toggle("saved", ok);
       b.textContent = ok ? "COPIED" : "NO CLIP";
-      setTimeout(function () { b.classList.remove("saved"); b.textContent = "SHARE"; }, 900);
+      setTimeout(function () { b.classList.remove("saved"); b.textContent = "SHARE SONG"; }, 900);
     }
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(url).then(function () { done(true); }, function () { fallback(); });
