@@ -142,7 +142,6 @@
   input[type=range]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
   /* ---------- side deck ---------- */
-  .side { flex: 0 0 320px; display: flex; flex-direction: column; gap: 12px; }
   .side .bezel { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
   .side .bar {
     display: flex; align-items: baseline; gap: 8px;
@@ -188,14 +187,18 @@
   }
   .keys span { margin-right: 10px; white-space: nowrap; display: inline-block; margin-bottom: 4px; }
 
-  .two-col { display: flex; gap: 12px; align-items: stretch; }
-  .two-col .main { flex: 1 1 auto; min-width: 0; }
+  .two-col { position: relative; padding-right: 332px; }
+  .two-col .main { min-width: 0; }
+  /* side column is pinned to the row height (the main deck), never taller:
+     absolute fill + inner scroll instead of flex stretch */
+  .side { position: absolute; top: 0; right: 0; bottom: 0; width: 320px;
+          display: flex; flex-direction: column; gap: 12px; }
   @media (prefers-reduced-motion: reduce) {
     * { animation: none !important; transition: none !important; }
   }
   @media (max-width: 860px) {
-    .two-col { flex-direction: column; }
-    .side { flex: 1 1 auto; width: 100%; }
+    .two-col { padding-right: 0; }
+    .side { position: static; width: 100%; }
   }
 </style>
 </head>
