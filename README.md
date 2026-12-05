@@ -1,6 +1,7 @@
-# Chipwave.js - Endless Chiptune Music Offline Generator
+# Chipwave.js
+Endless Offline Chiptune Music Generator
+<img width="1362" height="629" alt="{BE266E14-FD4F-4211-B9AD-F9A75BC33BEA}" src="https://github.com/user-attachments/assets/56226618-3933-4b64-bbe9-8d50f7925a9c" />
 
-<img width="1075" height="533" alt="chipwave" src="https://github.com/user-attachments/assets/fd49c055-fa14-47c0-9f5b-dfc7135f2a61" />
 
 Endless procedural chiptune in one JavaScript file. No audio files, no sample
 data, no dependencies, no network. The station writes its own music live from
