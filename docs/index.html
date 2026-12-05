@@ -291,7 +291,14 @@
   /* ---------------- playlist (localStorage) ---------------- */
   var PL_KEY = "chipwave.playlist";
   var pl = [];
-  try { pl = JSON.parse(localStorage.getItem(PL_KEY) || "[]"); } catch (e) { pl = []; }
+  try {
+    var raw = JSON.parse(localStorage.getItem(PL_KEY) || "[]");
+    if (Array.isArray(raw)) {
+      pl = raw.filter(function (t) {
+        return t && typeof t.seed === "number" && isFinite(t.seed);
+      });
+    }
+  } catch (e) { pl = []; }
 
   function savePl() {
     try { localStorage.setItem(PL_KEY, JSON.stringify(pl)); } catch (e) { }
@@ -335,7 +342,7 @@
       });
       li.appendChild(title); li.appendChild(g); li.appendChild(x);
       li.addEventListener("click", function () {
-        playingAll = false;
+        leaveRun();
         w.setSeed(t.seed);
         if (!w.playing) w.play();
       });
@@ -362,6 +369,12 @@
     if (!w.playing) w.play();
   }
 
+  function leaveRun() {
+    playingAll = false;
+    $("btnPlayAll").classList.remove("saved");
+    $("btnPlayAll").textContent = "PLAY ALL";
+  }
+
   var realNext = w.next.bind(w);
   w.next = function () {
     if (playingAll) { playNextInPl(); return w; }
@@ -369,12 +382,7 @@
   };
 
   $("btnPlayAll").addEventListener("click", function () {
-    if (playingAll) {
-      playingAll = false;
-      $("btnPlayAll").classList.remove("saved");
-      $("btnPlayAll").textContent = "PLAY ALL";
-      return;
-    }
+    if (playingAll) { leaveRun(); return; }
     playAll();
     $("btnPlayAll").classList.add("saved");
     $("btnPlayAll").textContent = "STOP RUN";
@@ -408,7 +416,9 @@
       ta.style.position = "fixed";
       ta.style.opacity = "0";
       document.body.appendChild(ta);
+      ta.readOnly = true;
       ta.select();
+      ta.setSelectionRange(0, url.length);   // iOS Safari needs this
       var ok = false;
       try { ok = document.execCommand("copy"); } catch (e) { }
       document.body.removeChild(ta);
@@ -416,9 +426,8 @@
     }
   });
   $("btnClear").addEventListener("click", function () {
-    pl = []; playingAll = false;
-    $("btnPlayAll").classList.remove("saved");
-    $("btnPlayAll").textContent = "PLAY ALL";
+    pl = [];
+    leaveRun();
     savePl();
   });
   renderPl();
@@ -506,10 +515,14 @@
   }
   paint();
   syncVol();
-  w.on("play", paint); w.on("stop", paint); w.on("track", paint); w.on("rate", paint);
+  // Leaving a run by hand (random, another seed, tune, stop) clears the button.
+  ["play", "stop", "track", "rate"].forEach(function (ev) {
+    w.on(ev, function () { if (ev === "stop") leaveRun(); paint(); });
+  });
   setInterval(function () {
     markPlNow();
-    if (w.playing) { paint(); drawGrid(); }
+    paint();                     // cheap; keeps the UP clock ticking off-air too
+    if (w.playing) drawGrid();
   }, 60);
 
   /* ---------------- pattern grid: 4 channels x 16 steps ---------------- */

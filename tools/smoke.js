@@ -26,7 +26,7 @@ var nodesMade = { osc: 0, gain: 0, buf: 0, bufsrc: 0 };
 function param(v) {
   return {
     value: v,
-    setValueAtTime: function (x, t) { this._s = t; return this; },
+    setValueAtTime: function (x, t) { this.value = x; this._s = t; return this; },
     linearRampToValueAtTime: function () { return this; },
     exponentialRampToValueAtTime: function () { return this; },
     setTargetAtTime: function () { return this; },
@@ -172,9 +172,11 @@ function hz(s) {
 }
 var bad = started.filter(function (s) {
   var f = hz(s);
-  return f !== null && (f < 27 || f > 2500);
+  // Voices are folded to MIDI 96 max (2093 Hz); sparkle and octave echo
+  // layers legitimately sit higher, up to ~5 kHz.
+  return f !== null && (f < 27 || f > 6000);
 });
-ok(bad.length === 0, "notes stay in 27-2500 Hz (outliers: " + bad.length + ")");
+ok(bad.length === 0, "notes stay in 27-6000 Hz incl. sparkle/octave echoes (outliers: " + bad.length + ")");
 if (bad.length) bad.slice(0, 3).forEach(function (s) { console.error("  outlier " + hz(s).toFixed(1) + " Hz at t=" + s.t); });
 
 /* 4. Determinism. Same seed, same first note times. */
@@ -263,8 +265,45 @@ ok(got.track >= 2, "track events fire (" + got.track + ")");
 ok(got.play === 1 && got.stop === 1, "play/stop events fire");
 
 /* 11. Tempo stays inside the box. */
-ok(Chipwave.create({ tempo: 10 }).tempo >= 60, "tempo clamps low");
-ok(Chipwave.create({ tempo: 999 }).tempo <= 220, "tempo clamps high");
+ok(Chipwave.create({ tempo: 10 }).tempo === 80, "tempo clamps low to exactly 80");
+ok(Chipwave.create({ tempo: 999 }).tempo === 180, "tempo clamps high to exactly 180");
+ok(Chipwave.create({ tempo: NaN }).tempo === 80, "NaN tempo falls back to 80");
+ok(Chipwave.create({ tempo: "garbage" }).tempo === 80, "non-numeric tempo falls back to 80");
+
+/* 11b. NaN tempo cannot wedge the scheduler. */
+install();
+var nanW = Chipwave.create({ seed: 1 });
+nanW.play();
+nanW.ctx.currentTime = 0;
+for (var i = 0; i < 300; i++) {
+  nanW.ctx.currentTime += 0.025;
+  timers.forEach(function (fn) { fn(); });
+}
+var nanBefore = started.length;
+nanW.setTempo(NaN);
+for (var j = 0; j < 300; j++) {
+  nanW.ctx.currentTime += 0.025;
+  timers.forEach(function (fn) { fn(); });
+}
+ok(started.length > nanBefore, "scheduler keeps scheduling after setTempo(NaN)");
+nanW.stop();
+
+/* 11c. The genre follows the tempo on track changes, not the ctor. */
+{
+  const w = Chipwave.create({ seed: 7 });
+  w.setGenreLock("lofi");
+  const g1 = w.state().genre;
+  w.next();
+  const g2 = w.state().genre;
+  ok(g1 === "lofi" && g2 === "lofi", "genre lock holds across next()");
+  ok(w.opts.genre === w.genre, "opts.genre stays in sync with the current genre");
+  w.setGenreLock(null);
+  w.next();
+  ok(w.opts.genre === w.genre, "opts.genre tracks the unlocked genre");
+  w.tune({ tempo: 170 });
+  ok(w.state().genre === w.genre && w.genre === "frenzy", "tune({tempo}) recomputes the genre");
+  w.stop();
+}
 
 /* 12. Seeded from strings and numbers alike. */
 ok(Chipwave.create({ seed: 42 }).state().seed === 42, "numeric seed passes through");

@@ -7,6 +7,7 @@ export = Chipwave;
 
 declare class Chipwave {
   constructor(options?: Chipwave.Options);
+  static create(options?: Chipwave.Options): Chipwave;
 
   /** Start the station. Call from a user gesture to satisfy autoplay rules. */
   play(): Promise<void>;
@@ -30,7 +31,7 @@ declare class Chipwave {
   setTempo(bpm: number): Chipwave;
   /** Set the seed (number or string). Same seed, same station. */
   setSeed(seed: number | string): Chipwave;
-  /** Rate the current track: +1 or -1. Pressing again clears it. */
+  /** Rate the current track: +1 or -1 (0 clears). Pressing again clears it. */
   rate(v: number): Chipwave;
   /** Thumbs up the current track. */
   like(): Chipwave;
@@ -48,7 +49,7 @@ declare class Chipwave {
   stats(): { notes: number; bars: number; playing: boolean };
   /** The AnalyserNode, for meters and scopes. */
   analyser(): AnalyserNode;
-  /** Subscribe to an event: "play", "stop" or "track". */
+  /** Subscribe to an event: "play", "stop", "track" or "rate". */
   on(event: string, fn: (state: Chipwave.State) => void): Chipwave;
   /** Unsubscribe. */
   off(event: string, fn: (state: Chipwave.State) => void): Chipwave;
@@ -66,11 +67,19 @@ declare class Chipwave {
 
 declare namespace Chipwave {
   interface Options {
+    /** Auto-advance to a new seed after radioLoops loops. Default true. */
+    radio?: boolean;
+    /** Loops per seed before the radio advances. Default 1. */
+    radioLoops?: number;
+    /** Bars per loop, minimum 8. Default 24. */
+    radioBars?: number;
+    /** Fade bars at a track boundary. Default 2. */
+    fadeBars?: number;
     /** Any number or string. Same seed, same station. Default "chipwave". */
     seed?: number | string;
     /** 0 to 1. Default 0.75. */
     volume?: number;
-    /** 80 to 180. Default 125. */
+    /** 80 to 180. Default: a bpm drawn from the seed's genre band. */
     tempo?: number;
     /** Scale name. See SCALES. */
     scale?: string;
@@ -91,6 +100,10 @@ declare namespace Chipwave {
     track: string;
     trackNo: number;
     bpm: number;
+    /** Current genre band name. */
+    genre: string;
+    /** Whether radio auto-advance is on. */
+    radio: boolean;
     key: string;
     progression: string;
     bar: number;
@@ -106,4 +119,5 @@ declare namespace Chipwave {
 
   const VERSION: string;
   const SCALES: Record<string, number[]>;
+  const GENRES: { name: string; lo: number; hi: number }[];
 }

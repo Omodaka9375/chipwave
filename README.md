@@ -7,7 +7,7 @@ data, no dependencies, no network. The station writes its own music live from
 a seed and a small music model: drums, bass, arpeggios, lead lines, sections,
 fills and echo. The same seed always plays the same music, note for note.
 
-Demo: https://omodaka9375.github.io/chipwave
+Demo: https://omodaka9375.github.io/chipwave/docs/
 
 ```html
 <script src="chipwave.js"></script>
@@ -64,8 +64,14 @@ radio.play();
 | `state()` | a plain object: track, key, bpm, progression, bar, section, seed |
 | `stats()` | notes played, bars played, playing |
 | `analyser()` | the AnalyserNode, for meters and scopes |
-| `on(event, fn)` / `off(event, fn)` | events: `play`, `stop`, `track` |
+| `on(event, fn)` / `off(event, fn)` | events: `play`, `stop`, `track`, `rate` |
 | `dispose()` | stop and close the audio context |
+| `like()` / `dislike()` | rate the current track (+1 / -1), same again clears |
+| `rate(v)` | rate explicitly: +1, -1, or 0 to clear |
+| `setGenreLock(name)` / `setGenreLock(null)` | lock into one genre band, or unlock |
+| `getGenreLock()` | the locked genre name, or null |
+| `Chipwave.create(options)` | static factory, same as `new Chipwave(options)` |
+| `Chipwave.GENRES` | the six genre bands with their bpm ranges |
 
 ## How the music works
 
@@ -76,7 +82,7 @@ record in a different order:
 
 - each track opens with its own intro: drone, arp only, bass and hats, or a
   soft build. Four shapes, chosen by the seed.
-- each track walks its own eight bar arrangement template (five variants), so
+- each track walks its own eight bar arrangement template (seven variants), so
   the story of the track differs too.
 - the chord line redraws every eight bars from the same family, so the
   harmony moves but never loops exactly.

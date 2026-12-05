@@ -164,7 +164,9 @@
 
   /* ---------------------------------------------------------------- helpers */
 
-  function clamp(v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); }
+  function clamp(v, lo, hi) {
+    return typeof v === "number" && isFinite(v) ? (v < lo ? lo : (v > hi ? hi : v)) : lo;
+  }
 
   /* Any seed (number or string) to a 32 bit integer. */
   function seedOf(value) {
@@ -518,7 +520,11 @@
     /* Change key, scale or tempo in place. */
     tune: function (o) {
       o = o || {};
-      if (o.tempo) this.tempo = clamp(o.tempo, BPM_MIN, BPM_MAX);
+      if (o.tempo) {
+        this.tempo = clamp(o.tempo, BPM_MIN, BPM_MAX);
+        this.genre = genreOf(this.tempo).name;
+        this.opts.genre = this.genre;
+      }
       if (o.scale) this.opts.scale = o.scale;
       if (o.key !== undefined) this.opts.key = o.key;
       if (o.scale || o.key) {
@@ -570,6 +576,7 @@
     getGenreLock: function () { return this.genreLock; },
 
     jump: function (seed) {
+      this.opts.genre = this.genre;      // rebuild with the CURRENT feel, not the ctor's
       this.seed = seed >>> 0 || 1;
       this.applyTake(this.seed, bestTake(this.seed, this.opts));
       this.plan = null;
@@ -614,7 +621,8 @@
     like: function () { return this.rate(1); },
     dislike: function () { return this.rate(-1); },
     rate: function (v) {
-      if (v === this.ratings[this.seed]) delete this.ratings[this.seed];  // press again to clear
+      v = v > 0 ? 1 : (v < 0 ? -1 : 0);
+      if (v === 0 || v === this.ratings[this.seed]) delete this.ratings[this.seed];
       else this.ratings[this.seed] = v;
       this.emit("rate", this.state());
       return this;

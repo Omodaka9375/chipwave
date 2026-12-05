@@ -18,10 +18,16 @@ var MIME = {
 };
 
 http.createServer(function (req, res) {
-  var url = decodeURIComponent(req.url.split("?")[0]);
+  var url;
+  try {
+    url = decodeURIComponent(req.url.split("?")[0]);
+  } catch (e) {
+    res.writeHead(400); return res.end("bad request");
+  }
   if (url === "/" || url === "/docs/" || url === "/docs" || url === "/demo/" || url === "/demo") url = "/docs/index.html";
   var file = path.normalize(path.join(ROOT, url));
-  if (!file.toLowerCase().startsWith(ROOT.toLowerCase())) {
+  var rel = path.relative(ROOT, file);
+  if (rel === "" ? false : (rel === ".." || rel.startsWith(".." + path.sep) || path.isAbsolute(rel))) {
     res.writeHead(403); return res.end("forbidden");
   }
   fs.stat(file, function (serr, st) {
