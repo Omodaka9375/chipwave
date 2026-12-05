@@ -35,7 +35,7 @@ radio.play();
   prototypes and itch.io pages. One file, no assets folder, no licenses to
   clear. Every save code can carry a seed, so a level can ship with its own
   soundtrack.
-- **Web developers** - a lo-fi radio that plays forever in one 52 KB script
+- **Web developers** - a lo-fi radio that plays forever in one ~65 KB script
   tag. Good for landing pages, dashboards, offline demos and "ambience" tabs.
 - **Creative coders** - a seedable, deterministic music source for generative
   art, live coding and visualizers. Same seed, same song, every time.
@@ -83,19 +83,33 @@ major colours; faster genres lean minor and harmonic, with rare insen colour:
 
 - each track opens with its own intro: drone, arp only, bass and hats, or a
   soft build. Four shapes, chosen by the seed.
-- each track walks its own eight bar arrangement template (seven variants), so
-  the story of the track differs too.
-- the chord line redraws every eight bars from the same family, so the
-  harmony moves but never loops exactly.
-- three pulse wave voices (12.5%, 25%, 50% duty), a triangle pad chord in
-  some sections, optional detune per note, ghost drum notes, and tiny high
-  sparkle blips. All of it driven by the seed.
+- each track walks its own arrangement template (ten variants, from long
+  builds to break-openers and halftime/double-time pairs), so the story of
+  the track differs too.
+- the chord line is a Markov walk over chord functions; dominant chords get
+  triple weight at the end of every four-bar phrase, so progressions cadence
+  back home instead of wandering. Slow genres favour dorian, pentatonic and
+  major colours; faster genres lean minor and harmonic, with rare insen colour.
+- each track gets its own lead synth patch: square, pluck, saw, flute, bell
+  or brass, with its own envelope, filter feel, slide amount, vibrato depth
+  and pan motion. Chords in lead-heavy sections use sevenths.
+- six lead rhythm families with syncopated patterns; beat one and three land
+  on the nearest chord tone instead of always the root.
+- arps carry their own contour (twelve shapes), accent strong beats, follow
+  the phrase arc, and sit in their own register under the lead.
+- pads are voice-led: every bar picks the chord inversion that moves least
+  from the last one, so they glide instead of jumping octaves.
+- three pulse wave voices (12.5%, 25%, 50% duty) plus band-limited saw,
+  triangle and bell waves, optional detune per note, ghost drum notes, and
+  tiny high sparkle blips. All of it driven by the seed.
 - drums use square blip kick, noise snare, bandpass hats, with fills every
-  eighth bar in build sections.
+  eighth bar in build sections. Kicks duck the mix (sidechain pump), so the
+  bass and pads breathe under the beat without a compressor.
 - a master compressor (where the engine has one), a lowpass that opens and
   closes per section, and a tempo synced echo on the lead and arps.
 - primary leads stay below MIDI 92; high notes use softer pulse waves,
   per-note lowpass filtering (9 kHz down to 4 kHz) and a gradual gain taper.
+- a vinyl noise bed under lofi tracks, gated off the moment you press stop.
 
 Volume 0.75, tempo 125, seed `"chipwave"` if you pass nothing at all. Tempo lives in an 80-180 bpm box.
 
