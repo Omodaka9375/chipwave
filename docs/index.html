@@ -330,7 +330,7 @@
       title.textContent = t.track;
       var g = document.createElement("span");
       g.className = "g";
-      g.textContent = t.genre;
+      g.textContent = t.bpm ? t.genre + " " + t.bpm : t.genre;
       var x = document.createElement("button");
       x.className = "x";
       x.setAttribute("aria-label", "remove " + t.track);
@@ -343,7 +343,9 @@
       li.appendChild(title); li.appendChild(g); li.appendChild(x);
       li.addEventListener("click", function () {
         leaveRun();
+        if (t.bpm) w.setTempo(t.bpm);
         w.setSeed(t.seed);
+        if (t.bpm) w.setTempo(t.bpm);   // setSeed may re-draw the genre feel
         if (!w.playing) w.play();
       });
       ul.appendChild(li);
@@ -365,7 +367,9 @@
     if (!playingAll || !pl.length) { playingAll = false; return; }
     allIndex = (allIndex + 1) % pl.length;
     var t = pl[allIndex];
+    if (t.bpm) w.setTempo(t.bpm);
     w.setSeed(t.seed);
+    if (t.bpm) w.setTempo(t.bpm);
     if (!w.playing) w.play();
   }
 
@@ -391,7 +395,7 @@
   $("btnSave").addEventListener("click", function () {
     var s = w.state();
     if (pl.some(function (t) { return t.seed === s.seed; })) return;
-    pl.push({ seed: s.seed, track: s.track, genre: s.genre, key: s.key });
+    pl.push({ seed: s.seed, track: s.track, genre: s.genre, bpm: Math.round(s.bpm), key: s.key });
     savePl();
     var b = $("btnSave");
     b.classList.add("saved");
