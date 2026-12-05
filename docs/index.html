@@ -92,6 +92,7 @@
     display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
     padding: 0 12px 10px;
   }
+  .genres .gtags { display: contents; }
   .genres .rate { margin-left: auto; display: flex; gap: 6px; align-items: center; }
   .thumb {
     padding: 4px 7px; font-size: 11px; line-height: 1;
@@ -332,6 +333,7 @@
     </div>
 
     <div class="genres" id="genres" aria-label="station genre">
+      <span class="gtags" id="genreTags"></span>
       <span class="rate">
         <button class="thumb" id="btnLike" aria-label="like this track" title="like this track (+)">&#128077;</button>
         <button class="thumb" id="btnDislike" aria-label="dislike this track" title="dislike: never plays it again (-)">&#128078;</button>
@@ -677,7 +679,7 @@
    * One tag per band, click to lock the station. The bpm range lives in the
    * tooltip so the row stays clean. */
   function renderGenres() {
-    var box = $("genres");
+    var box = $("genreTags");
     box.innerHTML = "";
     var lock = w.getGenreLock();
     var cur = w.state().genre;
