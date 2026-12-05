@@ -173,12 +173,14 @@
   .pl li .x:hover { color: var(--mag); }
   .pl .empty { color: var(--dim); font-size: 11px; padding: 6px 0; }
 
-  .keys { padding: 8px 2px 4px; color: var(--dim); font-size: 11px;
+  .keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
+          padding: 8px 2px 6px; color: var(--dim); font-size: 11px;
           border-top: 1px solid var(--line); margin-top: 8px; }
-  .keys .keys-links { margin-left: auto; }
+  .keys span { white-space: nowrap; margin: 0; }
+  .keys .keys-links { margin-left: auto; padding-left: 12px; }
   .keys .keys-links a { color: var(--dim); text-decoration: none; }
   .keys .keys-links a:hover { color: var(--cyan); }
-  .keys.pl-keys { padding: 6px 2px 2px; margin-top: 6px; text-align: right; }
+  .keys.pl-keys { padding: 6px 2px 2px; margin-top: 6px; justify-content: flex-end; }
   .foot { display: flex; align-items: center; justify-content: center; gap: 8px;
           padding: 14px 0 20px; color: var(--dim); font-size: 11px; }
   .foot a { color: var(--dim); display: inline-flex; align-items: center; gap: 6px;
@@ -190,7 +192,7 @@
     border: 1px solid var(--line2); border-bottom-width: 3px;
     padding: 1px 4px; color: var(--txt); background: var(--panel2);
   }
-  .keys span { margin-right: 10px; white-space: nowrap; display: inline-block; margin-bottom: 4px; }
+
 
   .two-col { position: relative; padding-right: 332px; }
   .two-col .main { min-width: 0; }
@@ -204,6 +206,9 @@
   @media (max-width: 860px) {
     .two-col { padding-right: 0; }
     .side { position: static; width: 100%; }
+    .keys { gap: 4px 10px; row-gap: 6px; padding: 8px 2px 6px; }
+    .keys .keys-links { margin-left: auto; padding-left: 0; width: 100%; text-align: right; }
+    .keys.pl-keys { justify-content: flex-end; }
   }
 </style>
 </head>
