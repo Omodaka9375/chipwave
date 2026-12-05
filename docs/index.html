@@ -224,7 +224,7 @@
     <div class="genres" id="genres" aria-label="station genre"></div>
 
     <div class="transport">
-      <button class="primary" id="btnPlay">PLAY</button>
+      <button class="primary" id="btnPlay">TUNE IN</button>
       <button id="btnRandom" title="a brand new song nobody has heard">RANDOM</button>
       <button id="btnSave" title="keep this track in your playlist">SAVE</button>
       <button id="btnShare" title="copy a link that opens the radio on this exact song">SHARE</button>
@@ -497,7 +497,7 @@
     live.textContent = w.playing ? "LIVE" : "OFF AIR";
     live.classList.toggle("off", !w.playing);
     var p = $("btnPlay");
-    p.textContent = s.playing ? "STOP" : "PLAY";
+    p.textContent = s.playing ? "STOP" : "TUNE IN";
     p.classList.toggle("playing", s.playing);
     $("btnLike").classList.toggle("lit", s.rating === 1);
     $("btnDislike").classList.toggle("lit", s.rating === -1);
