@@ -330,7 +330,9 @@
       title.textContent = t.track;
       var g = document.createElement("span");
       g.className = "g";
-      g.textContent = t.bpm ? t.genre + " " + t.bpm : t.genre;
+      var mark = ratingMap[t.seed];
+      g.textContent = (t.bpm ? t.genre + " " + t.bpm : t.genre) +
+        (mark === 1 ? " +" : mark === -1 ? " -" : "");
       var x = document.createElement("button");
       x.className = "x";
       x.setAttribute("aria-label", "remove " + t.track);
@@ -352,6 +354,13 @@
     });
   }
 
+  /* ---------------- ratings: skip policy + row marks ----------------
+   * The engine owns the facts (persisted per-seed thumbs); the demo applies
+   * policy: PLAY ALL never queues a disliked row, RANDOM re-rolls when it
+   * lands on one. */
+  var ratingMap = w.ratingsMap();
+  w.on("rate", function () { ratingMap = w.ratingsMap(); });
+
   /* ---------------- play all: walk the playlist in order ---------------- */
   var playingAll = false;
   var allIndex = -1;
@@ -365,7 +374,12 @@
 
   function playNextInPl() {
     if (!playingAll || !pl.length) { playingAll = false; return; }
-    allIndex = (allIndex + 1) % pl.length;
+    /* Skip disliked rows; if every row is disliked, the run ends. */
+    for (var guard = 0; guard < pl.length; guard++) {
+      allIndex = (allIndex + 1) % pl.length;
+      if (ratingMap[pl[allIndex].seed] !== -1) break;
+      if (guard === pl.length - 1) { leaveRun(); return; }
+    }
     var t = pl[allIndex];
     if (t.bpm) w.setTempo(t.bpm);
     w.setSeed(t.seed);
@@ -441,7 +455,12 @@
   $("btnRandom").addEventListener("click", function () { randomPlay(); });
 
   function randomPlay() {
-    w.random();
+    /* Random stays "a brand new song nobody has heard": it never re-rolls
+     * toward liked seeds, but it also refuses to replay one you disliked. */
+    for (var tries = 0; tries < 4; tries++) {
+      w.random();
+      if (ratingMap[w.state().seed] !== -1) break;
+    }
     if (!w.playing) w.play();
   }
   $("btnLike").addEventListener("click", function () { w.like(); });

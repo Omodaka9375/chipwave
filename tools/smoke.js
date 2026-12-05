@@ -683,6 +683,36 @@ vW.play();
 ok(vW.vinyl.gain.value === 0, "non-lofi tracks keep the bed silent");
 vW.stop();
 
+/* 11s. Ratings persist through localStorage and survive a new instance. */
+{
+  var store = {};
+  global.localStorage = {
+    getItem: function (k) { return k in store ? store[k] : null; },
+    setItem: function (k, v) { store[k] = String(v); },
+    removeItem: function (k) { delete store[k]; }
+  };
+  var rW = Chipwave.create({ seed: 42 });
+  rW.like();
+  ok(rW.state().rating === 1, "like sets +1");
+  var raw = JSON.parse(store["chipwave.ratings"]);
+  ok(raw["42"] === 1, "rating written through to storage");
+  var rW2 = Chipwave.create({ seed: 999 });
+  ok(rW2.state().rating === 0, "unrelated seed starts unrated");
+  rW2.setSeed(42);
+  ok(rW2.state().rating === 1, "a new instance restores persisted ratings");
+  rW2.dislike();
+  ok(JSON.parse(store["chipwave.ratings"])["42"] === -1, "dislike overwrites the persisted value");
+  rW2.dislike();
+  ok(!("42" in JSON.parse(store["chipwave.ratings"])), "clearing removes the key from storage");
+  var map = rW2.ratingsMap();
+  ok(typeof map === "object", "ratingsMap returns a plain map");
+  rW2.like();
+  rW2.rate(0);
+  ok(!("42" in JSON.parse(store["chipwave.ratings"])), "rate(0) clears too");
+  delete global.localStorage;
+  rW2.dispose();
+}
+
 /* 12. Seeded from strings and numbers alike. */
 ok(Chipwave.create({ seed: 42 }).state().seed === 42, "numeric seed passes through");
 ok(Chipwave.create({ seed: "abc" }).state().seed > 0, "string seed hashes");

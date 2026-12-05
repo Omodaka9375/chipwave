@@ -249,6 +249,31 @@
   function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
   function chance(rng, p) { return rng() < p; }
 
+  /* ------------------------------------------------------- ratings store
+   * Thumbs survive reloads: a tiny localStorage map { "<seed>": +/-1 }, guarded
+   * so headless environments (node smoke, builders) fall back to memory. */
+  var RATE_KEY = "chipwave.ratings";
+  function loadRatings() {
+    try {
+      if (typeof localStorage === "undefined") return {};
+      var raw = JSON.parse(localStorage.getItem(RATE_KEY) || "{}");
+      if (!raw || typeof raw !== "object") return {};
+      var out = {};
+      for (var k in raw) {
+        var v = Number(raw[k]);
+        var seed = Number(k);
+        if ((v === 1 || v === -1) && isFinite(seed)) out[seed] = v;
+      }
+      return out;
+    } catch (e) { return {}; }
+  }
+  function saveRatings(map) {
+    try {
+      if (typeof localStorage === "undefined") return;
+      localStorage.setItem(RATE_KEY, JSON.stringify(map));
+    } catch (e) { /* quota or privacy mode: ratings stay session-only */ }
+  }
+
   /* Musical phrase arc: 0 at the barline, swelling to 1 mid-phrase, easing
    * back at the end. Pure function, so it is deterministic. */
   function phraseArc(bar, len) {
@@ -437,7 +462,7 @@
     this.applyTake(this.baseSeed, bestTake(this.baseSeed, o));
     this.plan = null;
     this.events = {};
-    this.ratings = {};   // seed -> +1 | -1, keyed by seed like keygen's thumbs
+    this.ratings = loadRatings();   // seed -> +1 | -1, persisted across reloads
     this._voices = [];
     this.name = trackName(this.seed, 0);
   }
@@ -796,8 +821,17 @@
       v = v > 0 ? 1 : (v < 0 ? -1 : 0);
       if (v === 0 || v === this.ratings[this.seed]) delete this.ratings[this.seed];
       else this.ratings[this.seed] = v;
+      saveRatings(this.ratings);
       this.emit("rate", this.state());
       return this;
+    },
+
+    /* The full rating map, for apps that want to build on it (skip lists,
+     * like-shuffles). Keys are seed numbers, values +1 / -1. */
+    ratingsMap: function () {
+      var out = {};
+      for (var k in this.ratings) out[k] = this.ratings[k];
+      return out;
     },
 
     stats: function () {
