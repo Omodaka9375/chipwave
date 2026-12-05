@@ -425,7 +425,12 @@
 
   /* ---------------- transport ---------------- */
   $("btnPlay").addEventListener("click", function () { w.toggle(); });
-  $("btnRandom").addEventListener("click", function () { w.random(); });
+  $("btnRandom").addEventListener("click", function () { randomPlay(); });
+
+  function randomPlay() {
+    w.random();
+    if (!w.playing) w.play();
+  }
   $("btnLike").addEventListener("click", function () { w.like(); });
   $("btnDislike").addEventListener("click", function () { w.dislike(); });
   $("vol").addEventListener("input", function (e) { w.setVolume(e.target.value / 100); });
@@ -434,7 +439,7 @@
     if (e.target.tagName === "INPUT") return;
     if (e.code === "Space") { e.preventDefault(); w.toggle(); }
     else if (e.key === "n") w.next();
-    else if (e.key === "r") w.random();
+    else if (e.key === "r") randomPlay();
     else if (e.key === "s") $("btnSave").click();
     else if (e.key === "h") $("btnShare").click();
     else if (e.key === "a") $("btnPlayAll").click();
