@@ -84,7 +84,6 @@
   .genres .tag:hover { border-color: var(--cyan); color: var(--cyan); }
   .genres .tag.locked { background: var(--green); border-color: var(--green);
     color: #04220f; }
-  .genres .tag .lo { color: inherit; opacity: 0.55; margin-left: 4px; }
 
   .grid {
     display: grid;
@@ -501,7 +500,8 @@
   function syncVol() { $("vol").value = Math.round(w.volume * 100); }
 
   /* ---------------- genre tag cloud ----------------
-   * One tag per band, live bpm read inside, click to lock the station. */
+   * One tag per band, click to lock the station. The bpm range lives in the
+   * tooltip so the row stays clean. */
   function renderGenres() {
     var box = $("genres");
     box.innerHTML = "";
@@ -513,12 +513,8 @@
       var label = g.name;
       if (g.name === cur && !lock) label += " *";
       b.appendChild(document.createTextNode(label));
-      var span = document.createElement("span");
-      span.className = "lo";
-      span.textContent = g.lo + "-" + g.hi;
-      b.appendChild(span);
-      b.title = lock === g.name ? "unlock - station picks freely again"
-        : "lock the station to " + g.name;
+      b.title = (lock === g.name ? "unlock - station picks freely again"
+        : "lock the station to " + g.name) + " (" + g.lo + "-" + g.hi + " bpm)";
       b.addEventListener("click", function () {
         w.setGenreLock(lock === g.name ? null : g.name);
         renderGenres();
