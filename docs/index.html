@@ -145,25 +145,13 @@
   button.primary.playing { background: var(--mag); border-color: var(--mag); color: #2b0720; }
   button.saved { background: var(--green); border-color: var(--green); color: #04220f; }
   button.saved:hover { background: #8ff0b8; color: #04220f; border-color: var(--green); }
-  button.icon { padding: 8px 10px; }
-  .rate { margin-left: auto; display: flex; gap: 6px; align-items: center; }
-  .thumb {
-    padding: 5px 9px; font-size: 11px; line-height: 1;
-    background: var(--panel2); color: var(--dim);
-    border: 1px solid var(--line2); box-shadow: 2px 2px 0 #050510;
-    filter: grayscale(0.85) opacity(0.75);
-    transition: filter 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
+  /* the current track is already in the playlist: acknowledged, inert */
+  button.inlist {
+    background: var(--panel2); color: var(--green); border-color: var(--line2);
+    cursor: default; opacity: 0.75;
   }
-  .thumb:hover { filter: grayscale(0.2) opacity(1); border-color: var(--dim); }
-  .thumb:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #050510; }
-  .thumb.lit {
-    background: #241500; color: var(--amber); border-color: var(--amber);
-    filter: none;
-  }
-  #btnDislike.lit {
-    background: #2b0720; color: var(--mag); border-color: var(--mag);
-    filter: none;
-  }
+  button.inlist:hover { background: var(--panel2); color: var(--green); border-color: var(--line2); }
+  button.inlist:active { transform: none; box-shadow: 2px 2px 0 #050510; }
   .vol {
     margin-left: 12px; display: flex; align-items: center; gap: 6px;
     font-family: "Silkscreen", monospace; font-size: 9px; color: var(--dim);
@@ -508,6 +496,7 @@
         e.stopPropagation();
         pl.splice(i, 1);
         savePl();
+        syncSaveBtn();
       });
       li.appendChild(title); li.appendChild(g); li.appendChild(x);
       li.addEventListener("click", function () {
@@ -578,11 +567,19 @@
     if (pl.some(function (t) { return t.seed === s.seed; })) return;
     pl.push({ seed: s.seed, track: s.track, genre: s.genre, bpm: Math.round(s.bpm), key: s.key });
     savePl();
-    var b = $("btnSave");
-    b.classList.add("saved");
-    b.textContent = "SAVED";
-    setTimeout(function () { b.classList.remove("saved"); b.textContent = "SAVE"; }, 900);
+    syncSaveBtn();
   });
+
+  /* The SAVE button reflects playlist membership: disabled + SAVED while the
+   * current seed is already in the list, SAVE again the moment it is not. */
+  function syncSaveBtn() {
+    var b = $("btnSave");
+    var inList = pl.some(function (t) { return t.seed === w.state().seed; });
+    b.disabled = inList;
+    b.classList.toggle("inlist", inList);
+    b.classList.remove("saved");
+    b.textContent = inList ? "SAVED" : "SAVE";
+  }
   $("btnShare").addEventListener("click", function () {
     var s = w.state();
     var url = location.origin + location.pathname + "#" + s.seed;
@@ -610,10 +607,12 @@
       done(ok);
     }
   });
+  syncSaveBtn();
   $("btnClear").addEventListener("click", function () {
     pl = [];
     leaveRun();
     savePl();
+    syncSaveBtn();
   });
   renderPl();
 
@@ -711,7 +710,11 @@
   syncVol();
   // Leaving a run by hand (random, another seed, tune, stop) clears the button.
   ["play", "stop", "track", "rate", "blocked"].forEach(function (ev) {
-    w.on(ev, function () { if (ev === "stop") leaveRun(); paint(); });
+    w.on(ev, function () {
+    if (ev === "stop") leaveRun();
+    paint();
+    if (ev === "play" || ev === "track") syncSaveBtn();
+  });
   });
   setInterval(function () {
     markPlNow();
