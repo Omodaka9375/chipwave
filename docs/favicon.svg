@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- chipwave favicon: a little equalizer on the machine's dark panel -->
+  <rect x="2" y="2" width="60" height="60" rx="10" fill="#10121F" stroke="#3A3E5E" stroke-width="3"/>
+  <g>
+    <rect x="12" y="26" width="8" height="26" rx="2" fill="#52E3E1"/>
+    <rect x="24" y="14" width="8" height="38" rx="2" fill="#F056C7"/>
+    <rect x="36" y="20" width="8" height="32" rx="2" fill="#52E3E1"/>
+    <rect x="48" y="32" width="8" height="20" rx="2" fill="#6EE7A0"/>
+  </g>
+</svg>
