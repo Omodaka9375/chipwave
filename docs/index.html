@@ -131,7 +131,7 @@
   button.saved:hover { background: #8ff0b8; color: #04220f; border-color: var(--green); }
   button.icon { padding: 8px 10px; }
   .rate { margin-left: auto; display: flex; gap: 5px; }
-  .thumb { padding: 4px 8px; font-size: 9px; line-height: 1; box-shadow: 2px 2px 0 #050510; }
+  .thumb { padding: 4px 8px; font-size: 11px; line-height: 1; box-shadow: 2px 2px 0 #050510; }
   .thumb.lit { background: var(--amber); border-color: var(--amber); color: #241500; }
   #btnDislike.lit { background: var(--mag); border-color: var(--mag); color: #2b0720; }
   .vol {
@@ -233,8 +233,8 @@
         <input type="range" id="vol" min="0" max="100" value="75" aria-label="volume">
       </div>
       <span class="rate">
-        <button class="thumb" id="btnLike" aria-label="thumbs up" title="like this track">&#9650;</button>
-        <button class="thumb" id="btnDislike" aria-label="thumbs down" title="do not like this track">&#9660;</button>
+        <button class="thumb" id="btnLike" aria-label="like this track" title="like this track (+)">&#128077;</button>
+        <button class="thumb" id="btnDislike" aria-label="dislike this track" title="dislike: never plays it again (-)">&#128078;</button>
       </span>
     </div>
   </div>
