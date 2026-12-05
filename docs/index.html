@@ -129,15 +129,60 @@
   button.saved { background: var(--green); border-color: var(--green); color: #04220f; }
   button.saved:hover { background: #8ff0b8; color: #04220f; border-color: var(--green); }
   button.icon { padding: 8px 10px; }
-  .rate { margin-left: auto; display: flex; gap: 5px; }
-  .thumb { padding: 4px 8px; font-size: 11px; line-height: 1; box-shadow: 2px 2px 0 #050510; }
-  .thumb.lit { background: var(--amber); border-color: var(--amber); color: #241500; }
-  #btnDislike.lit { background: var(--mag); border-color: var(--mag); color: #2b0720; }
+  .rate { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .thumb {
+    padding: 5px 9px; font-size: 11px; line-height: 1;
+    background: var(--panel2); color: var(--dim);
+    border: 1px solid var(--line2); box-shadow: 2px 2px 0 #050510;
+    filter: grayscale(0.85) opacity(0.75);
+    transition: filter 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .thumb:hover { filter: grayscale(0.2) opacity(1); border-color: var(--dim); }
+  .thumb:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #050510; }
+  .thumb.lit {
+    background: #241500; color: var(--amber); border-color: var(--amber);
+    filter: none;
+  }
+  #btnDislike.lit {
+    background: #2b0720; color: var(--mag); border-color: var(--mag);
+    filter: none;
+  }
   .vol {
     margin-left: 12px; display: flex; align-items: center; gap: 6px;
     font-family: "Silkscreen", monospace; font-size: 9px; color: var(--dim);
   }
-  input[type=range] { width: 110px; accent-color: var(--cyan); }
+  input[type=range] {
+    -webkit-appearance: none; appearance: none;
+    width: 110px; height: 6px; background: var(--panel2);
+    border: 1px solid var(--line2); border-radius: 0;
+    outline: none; cursor: pointer;
+  }
+  /* filled track left of the thumb, per the current value */
+  input[type=range]::-webkit-slider-runnable-track {
+    height: 6px;
+    background: linear-gradient(to right,
+      var(--cyan) 0%, var(--cyan) var(--fill, 75%),
+      var(--panel2) var(--fill, 75%), var(--panel2) 100%);
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 12px; height: 16px; margin-top: -6px;
+    background: var(--cyan); border: 1px solid #050510;
+    box-shadow: 2px 2px 0 #050510;
+  }
+  input[type=range]:hover::-webkit-slider-thumb { background: #7df0ee; }
+  input[type=range]::-moz-range-track {
+    height: 6px; background: var(--panel2);
+  }
+  input[type=range]::-moz-range-progress {
+    height: 6px; background: var(--cyan);
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 10px; height: 14px; border-radius: 0;
+    background: var(--cyan); border: 1px solid #050510;
+    box-shadow: 2px 2px 0 #050510;
+  }
+  input[type=range]:hover::-moz-range-thumb { background: #7df0ee; }
   input[type=range]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
 
   /* ---------- side deck ---------- */
@@ -481,7 +526,10 @@
   }
   $("btnLike").addEventListener("click", function () { w.like(); });
   $("btnDislike").addEventListener("click", function () { w.dislike(); });
-  $("vol").addEventListener("input", function (e) { w.setVolume(e.target.value / 100); });
+  $("vol").addEventListener("input", function (e) {
+  w.setVolume(e.target.value / 100);
+  e.target.style.setProperty("--fill", e.target.value + "%");
+});
 
   document.addEventListener("keydown", function (e) {
     if (e.target.tagName === "INPUT") return;
@@ -497,7 +545,11 @@
     else if (e.key === "-") w.dislike();
   });
 
-  function syncVol() { $("vol").value = Math.round(w.volume * 100); }
+  function syncVol() {
+    var v = Math.round(w.volume * 100);
+    $("vol").value = v;
+    $("vol").style.setProperty("--fill", v + "%");
+  }
 
   /* ---------------- genre tag cloud ----------------
    * One tag per band, click to lock the station. The bpm range lives in the
