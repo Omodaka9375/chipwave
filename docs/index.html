@@ -250,6 +250,7 @@
           border-top: 1px solid var(--line); margin-top: 8px; }
   .keys span { white-space: nowrap; margin: 0; }
   .keys .keys-links { margin-left: auto; }
+  .keys .m-links { display: none; }
   .keys .keys-links a { color: var(--dim); text-decoration: none; }
   .keys .keys-links a:hover { color: var(--cyan); }
   .keys.pl-keys { padding: 6px 12px 2px; margin-top: 6px; justify-content: flex-end; }
@@ -278,10 +279,12 @@
   @media (max-width: 860px) {
     .two-col { padding-right: 0; }
     .side { position: static; width: 100%; }
-    .keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
-            gap: 8px 12px; padding: 10px 12px 8px; }
-    .keys .keys-links { padding-left: 0; text-align: right; justify-self: end; }
-    .keys.pl-keys { grid-template-columns: 1fr; }
+    /* keyboard shortcuts are useless on touch screens: hide the player strip
+       and surface the npm/docs links on the playlist strip instead. */
+    .keys:not(.pl-keys) { display: none; }
+    .keys.pl-keys { display: flex; grid-template-columns: none;
+                    justify-content: space-between; }
+    .keys .m-links { display: inline; margin-left: auto; }
   }
 </style>
 </head>
@@ -350,6 +353,7 @@
         <div class="empty" id="plEmpty">nothing saved yet.<br>press SAVE while a track plays.</div>
         <div class="keys pl-keys">
           <span><kbd>a</kbd> play all</span>
+          <span class="keys-links m-links"><a href="https://www.npmjs.com/package/chipwave" target="_blank" rel="noopener">npm</a> / <a href="https://github.com/Omodaka9375/chipwave#readme" target="_blank" rel="noopener">docs</a></span>
         </div>
       </div>
     </div>
