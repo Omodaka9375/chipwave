@@ -89,9 +89,21 @@
   /* pattern grid: note names, per-channel colors, column playhead */
   /* genre tag cloud: click to lock the station to one band */
   .genres {
-    display: flex; flex-wrap: wrap; gap: 5px;
+    display: flex; flex-wrap: wrap; gap: 5px; align-items: center;
     padding: 0 12px 10px;
   }
+  .genres .rate { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+  .thumb {
+    padding: 4px 7px; font-size: 11px; line-height: 1;
+    background: var(--panel2); color: var(--dim);
+    border: 1px solid var(--line2); box-shadow: 2px 2px 0 #050510;
+    filter: grayscale(0.85) opacity(0.75);
+    transition: filter 0.15s, background 0.15s, color 0.15s, border-color 0.15s;
+  }
+  .thumb:hover { filter: grayscale(0.2) opacity(1); border-color: var(--dim); }
+  .thumb:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 #050510; }
+  .thumb.lit { background: #241500; color: var(--amber); border-color: var(--amber); filter: none; }
+  #btnDislike.lit { background: #2b0720; color: var(--mag); border-color: var(--mag); filter: none; }
   .genres .tag {
     font-family: "Silkscreen", monospace; font-size: 9px; letter-spacing: 1px;
     color: var(--dim); background: var(--panel2);
@@ -125,7 +137,7 @@
   .cell .on.c-drum { color: var(--amber); }
   .cell.play { background: #1b1f3d; }
 
-  /* transport: one line, thumbs ride at the end */
+  /* transport: one line; thumbs live on the genres row above */
   .transport {
     display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
     padding: 10px 12px;
@@ -307,8 +319,6 @@
 
     <div class="grid" id="grid" aria-hidden="true"></div>
 
-    <div class="genres" id="genres" aria-label="station genre"></div>
-
     <div class="transport">
       <button class="primary" id="btnPlay">TUNE IN</button>
       <button id="btnRandom" title="a brand new song nobody has heard">RANDOM</button>
@@ -319,6 +329,9 @@
         VOL
         <input type="range" id="vol" min="0" max="100" value="75" aria-label="volume">
       </div>
+    </div>
+
+    <div class="genres" id="genres" aria-label="station genre">
       <span class="rate">
         <button class="thumb" id="btnLike" aria-label="like this track" title="like this track (+)">&#128077;</button>
         <button class="thumb" id="btnDislike" aria-label="dislike this track" title="dislike: never plays it again (-)">&#128078;</button>
