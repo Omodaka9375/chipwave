@@ -18,6 +18,9 @@
 <meta name="twitter:title" content="CHIPWAVE.JS - endless chiptune radio">
 <meta name="twitter:description" content="An endless procedural chiptune radio in one file. Seeded, deterministic, zero dependencies.">
 <meta name="twitter:image" content="https://omodaka9375.github.io/chipwave/og.png">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<meta name="theme-color" content="#10121F">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Silkscreen:wght@400;700&family=IBM+Plex+Mono:wght@400;600&display=swap" rel="stylesheet">
@@ -231,6 +234,26 @@
   .pl li .x:hover { color: var(--mag); }
   .pl .empty { color: var(--dim); font-size: 11px; padding: 6px 0; }
 
+  button.install { background: var(--panel2); color: var(--green);
+                   border-color: var(--green); }
+  button.install:hover { color: #8ff0b8; border-color: #8ff0b8; }
+  .overlay {
+    position: fixed; inset: 0; background: rgba(5, 5, 16, 0.72);
+    display: flex; align-items: center; justify-content: center;
+    z-index: 50; padding: 16px;
+  }
+  .overlay[hidden] { display: none; }
+  .modal {
+    max-width: 380px; width: 100%;
+    background: var(--panel); border: 2px solid var(--line2);
+    box-shadow: 6px 6px 0 #050510; padding: 18px;
+    display: flex; flex-direction: column; gap: 12px;
+  }
+  .mtitle { color: var(--green); font-family: "Silkscreen", monospace;
+            font-size: 13px; letter-spacing: 1px; }
+  .mbody { color: var(--dim); font-size: 11px; line-height: 1.7; }
+  .mbody b { color: var(--txt); font-weight: 600; }
+  .mrow { display: flex; gap: 8px; justify-content: flex-end; margin-top: 4px; }
   .keys { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px;
           padding: 8px 12px 6px; color: var(--dim); font-size: 11px;
           border-top: 1px solid var(--line); margin-top: 8px; }
@@ -296,6 +319,7 @@
       <button id="btnRandom" title="a brand new song nobody has heard">RANDOM</button>
       <button id="btnSave" title="keep this track in your playlist">SAVE</button>
       <button id="btnShare" title="copy a link that opens the radio on this exact song">SHARE SONG</button>
+      <button id="btnInstall" class="install" title="install chipwave as an app on this device" hidden>INSTALL APP</button>
       <div class="vol">
         VOL
         <input type="range" id="vol" min="0" max="100" value="75" aria-label="volume">
@@ -350,6 +374,17 @@
  </div>
 </div>
 
+<div class="overlay" id="installOverlay" hidden>
+  <div class="modal">
+    <span class="mtitle">INSTALL CHIPWAVE</span>
+    <span class="mbody" id="installBody"></span>
+    <div class="mrow">
+      <button id="installGo" class="primary"></button>
+      <button id="installCancel">NOT NOW</button>
+    </div>
+  </div>
+</div>
+
 <script src="chipwave.js"></script>
 <script>
 (function () {
@@ -358,6 +393,59 @@
   var $ = function (id) { return document.getElementById(id); };
   var bootTime = Date.now();
   $("footVer").textContent = "v" + Chipwave.VERSION;
+
+  /* ---------------- install as app ---------------- */
+  var deferredPrompt = null;
+  var btnInstall = $("btnInstall"), overlay = $("installOverlay");
+  var UA = navigator.userAgent;
+  var IS_IOS = /iPad|iPhone|iPod/.test(UA) ||
+    (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+  var IS_FIREFOX = /Firefox/.test(UA);
+
+  window.addEventListener("beforeinstallprompt", function (e) {
+    e.preventDefault();
+    deferredPrompt = e;
+    btnInstall.hidden = false;      // Chromium: real one-tap install available
+  });
+
+  /* Safari/Firefox: no programmatic prompt, but the app IS installable via
+   * the browser menu. Show the button with instructions instead of hiding. */
+  if (!deferredPrompt && (IS_IOS || IS_FIREFOX) &&
+      !window.matchMedia("(display-mode: standalone)").matches) {
+    btnInstall.hidden = false;
+  }
+
+  function openInstallModal() {
+    var body = $("installBody"), go = $("installGo");
+    if (deferredPrompt) {
+      body.innerHTML = "Install chipwave as an app - it opens in its own window, " +
+        "keeps your playlist, and starts offline.";
+      go.textContent = "INSTALL";
+      go.onclick = function () {
+        overlay.hidden = true;
+        deferredPrompt.prompt();
+        deferredPrompt.userChoice.then(function () { deferredPrompt = null; });
+      };
+    } else if (IS_IOS) {
+      body.innerHTML = "On iPhone / iPad: tap the <b>Share</b> box, then " +
+        "<b>Add to Home Screen</b>. The radio opens fullscreen from its own icon.";
+      go.textContent = "GOT IT";
+      go.onclick = function () { overlay.hidden = true; };
+    } else {
+      body.innerHTML = "Install from your browser menu: look for " +
+        "<b>Install</b> or <b>Add to Home screen</b>. " +
+        "The radio opens fullscreen from its own icon.";
+      go.textContent = "GOT IT";
+      go.onclick = function () { overlay.hidden = true; };
+    }
+    overlay.hidden = false;
+  }
+
+  btnInstall.addEventListener("click", openInstallModal);
+  $("installCancel").addEventListener("click", function () { overlay.hidden = true; });
+  overlay.addEventListener("click", function (e) {
+    if (e.target === overlay) overlay.hidden = true;
+  });
 
   /* ---------------- shared link boot: #<seed> tunes the radio ---------------- */
   var hashSeed = (location.hash.match(/^#(\d+)\b$/) || [])[1];
