@@ -64,6 +64,7 @@ radio.play();
 | `state()` | a plain object: track, key, bpm, progression, bar, section, seed |
 | `stats()` | notes played, bars played, playing |
 | `analyser()` | the AnalyserNode, for meters and scopes |
+| `plan` | the current bar's note plan (bass, arp, lead, drums, pad, trem), for piano rolls and visualisers. null before the first bar |
 | `on(event, fn)` / `off(event, fn)` | events: `play`, `stop`, `track`, `rate`, `blocked` |
 | `dispose()` | stop and close the audio context |
 | `like()` / `dislike()` | rate the current track (+1 / -1), same again clears |

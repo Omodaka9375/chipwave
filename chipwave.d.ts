@@ -45,6 +45,10 @@ declare class Chipwave {
   tune(options: Chipwave.TuneOptions): Chipwave;
   /** Snapshot of the current state. */
   state(): Chipwave.State;
+  /** The current bar's note plan: every note scheduled this bar, per voice.
+   *  Read-only snapshot; a fresh object is built at each barline. null before
+   *  the first bar. Used for piano rolls, tracker grids and visualisers. */
+  readonly plan: Chipwave.Plan | null;
   /** Counters. */
   stats(): { notes: number; bars: number; playing: boolean };
   /** The AnalyserNode, for meters and scopes. */
@@ -91,6 +95,72 @@ declare namespace Chipwave {
     tempo?: number;
     scale?: string;
     key?: number;
+  }
+
+  /** One bar's worth of scheduled notes, per voice. Same shapes the engine
+   *  schedules from; MIDI note numbers, sixteenth positions, step lengths. */
+  interface Plan {
+    /** Walking bass: MIDI note, start step, length in steps. */
+    bass: Note[];
+    /** Sixteenth/eighth arpeggio: MIDI note, start step, length, accent 0.5-1.1. */
+    arp: Note[];
+    /** The lead line (includes echoes and sparkle blips). */
+    lead: LeadNote[];
+    /** Drum hits: "kick" | "snare" | "hat" | "open" with velocity 0..1. */
+    drums: DrumHit[];
+    /** Sustained chord pad: MIDI notes voiced with voice leading. */
+    pad: PadChord[];
+    /** The 047 chord shimmer: three MIDI tones cycled fast. */
+    trem: TremChord[];
+  }
+
+  interface Note {
+    /** Sixteenth step this note starts on (0-15). */
+    pos: number;
+    /** MIDI note number. */
+    n: number;
+    /** Length in sixteenth steps. */
+    steps: number;
+    /** Accent multiplier. Present on arps only. */
+    vel?: number;
+  }
+
+  interface LeadNote extends Note {
+    /** Gain multiplier. */
+    gain: number;
+    /** Waveform used: "w50" | "w25" | "w12" | "saw" | "tri" | "bell". */
+    wave: string;
+    /** True when the detuned unison twin also plays this note. */
+    twin: boolean;
+    /** Stereo pan, -0.35 to 0.35. */
+    pan: number;
+    /** Previous note for portamento slides, 0 = none. */
+    slideFrom: number;
+    /** Vibrato depth in cents; 0 or false = none. */
+    vib: number | boolean;
+  }
+
+  interface DrumHit {
+    pos: number;
+    /** "kick" | "snare" | "hat" | "open". */
+    type: string;
+    /** 0 to 1. */
+    vel: number;
+  }
+
+  interface PadChord {
+    pos: number;
+    /** The voiced chord, low to high MIDI. */
+    tones: number[];
+    steps: number;
+    gain: number;
+  }
+
+  interface TremChord {
+    pos: number;
+    /** Three chord tones, cycled at ~40 Hz. */
+    tones: number[];
+    steps: number;
   }
 
   interface State {
