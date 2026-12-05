@@ -27,6 +27,7 @@
 
   var STEPS = 16;          // sixteenth notes per bar
   var LOOKAHEAD = 0.26;    // seconds scheduled ahead of the audio clock
+  var BG_LOOKAHEAD = 1.25; // hidden tabs clamp timers to about 1 Hz
   var TICK_MS = 25;        // scheduler wake up interval
 
   var NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
@@ -256,6 +257,9 @@
     this.ctx = null;
     this.timer = null;
     this.playing = false;
+    this.blocked = false;           // last AudioContext.resume() was rejected
+    this._resumeSeq = 0;             // invalidates obsolete resume attempts
+    this._visibilityHandler = null;
     this.muted = false;
     this.volume = clamp(o.volume === undefined ? 0.75 : o.volume, 0, 1);
     /* Radio mode: the station advances itself when the track has played
@@ -453,6 +457,7 @@
 
     stop: function () {
       this.playing = false;
+      this._resumeSeq++;
       if (this.timer) { clearInterval(this.timer); this.timer = null; }
       this.killVoices(0.03);
       this.emit("stop", this.state());
@@ -462,13 +467,16 @@
 
     /* Next in the queue. The queue is a pure function of the seed, so the same
      * seed always produces the same playlist. Each track draws its own feel. */
-    next: function () {
+    next: function () { return this.nextAt(); },
+
+    /* Internal: advance to the next track, keeping notes queued before atTime. */
+    nextAt: function (atTime) {
       this.trackNo++;
       var t = (this.baseSeed + Math.imul(this.trackNo, 0x9e3779b9)) >>> 0;
       var feel = pickFeel(t, this.genreLock);
       this.genre = feel.genre;
       this.tempo = clamp(feel.bpm, BPM_MIN, BPM_MAX);
-      return this.jump(t);
+      return this.jump(t, atTime);
     },
 
     /* A new seed from the machine clock. Breaks determinism on purpose. */
@@ -575,7 +583,7 @@
     /* The lock, for UIs drawing a tag cloud. */
     getGenreLock: function () { return this.genreLock; },
 
-    jump: function (seed) {
+    jump: function (seed, atTime) {
       this.opts.genre = this.genre;      // rebuild with the CURRENT feel, not the ctor's
       this.seed = seed >>> 0 || 1;
       this.applyTake(this.seed, bestTake(this.seed, this.opts));
@@ -585,8 +593,13 @@
       this.sectionStart = -1;
       this.name = trackName(this.seed, this.trackNo);
       if (this.ctx) {
-        this.killVoices(0.02);
-        this.nextTime = Math.max(this.nextTime, this.ctx.currentTime + 0.02);
+        if (atTime === undefined) {
+          this.killVoices(0.02);
+          this.nextTime = Math.max(this.nextTime, this.ctx.currentTime + 0.02);
+        } else {
+          // Automatic boundary: keep voices already queued before the cutoff.
+          this.nextTime = Math.max(this.nextTime, atTime);
+        }
       }
       this.emit("track", this.state());
       return this;
@@ -613,7 +626,8 @@
         take: this.take,
         rating: this.ratings[this.seed] || 0,
         volume: this.volume,
-        swing: +s.swing.toFixed(3)
+        swing: +s.swing.toFixed(3),
+        blocked: this.blocked
       };
     },
 
@@ -650,6 +664,10 @@
 
     dispose: function () {
       this.stop();
+      if (this._visibilityHandler && typeof document !== "undefined") {
+        document.removeEventListener("visibilitychange", this._visibilityHandler);
+        this._visibilityHandler = null;
+      }
       if (this.ctx) { try { this.ctx.close(); } catch (e) { } this.ctx = null; }
       return this;
     },
@@ -662,6 +680,11 @@
         (typeof webkitAudioContext !== "undefined" && webkitAudioContext);
       if (!AC) throw new Error("Chipwave: Web Audio is not available here");
       var ac = this.ctx = new AC({ latencyHint: "interactive" });
+      if (typeof document !== "undefined" && document.addEventListener && !this._visibilityHandler) {
+        var self = this;
+        this._visibilityHandler = function () { if (self.playing) self.tick(); };
+        document.addEventListener("visibilitychange", this._visibilityHandler);
+      }
 
       var bus = this.bus = ac.createGain();
       /* Master chain: rumble filter -> glue compressor -> make-up gain ->
@@ -772,11 +795,22 @@
     },
 
     resume: function () {
-      var ac = this.ctx;
+      var self = this, ac = this.ctx, seq = ++this._resumeSeq;
       if (!ac) return Promise.resolve();
-      if (ac.state === "running") return Promise.resolve();
-      /* Autoplay rules: this needs a user gesture. Call play() from a click. */
-      return ac.resume().catch(function () { });
+      if (ac.state === "running") {
+        this.blocked = false;
+        return Promise.resolve();
+      }
+      /* Autoplay rules: surface rejection instead of leaving a silent LIVE UI. */
+      return ac.resume().then(function () {
+        if (seq === self._resumeSeq && self.ctx === ac) self.blocked = false;
+      }, function () {
+        // A stop or retry makes this attempt obsolete; it must not cancel the new one.
+        if (seq !== self._resumeSeq || self.ctx !== ac || !self.playing) return;
+        self.blocked = true;
+        self.stop();
+        self.emit("blocked", self.state());
+      });
     },
 
     /* --- scheduler ------------------------------------------------------- */
@@ -789,11 +823,23 @@
       if (this.nextTime < now - 0.5) this.nextTime = now + 0.03;   // clock resync
       /* Radio mode: fade the last fadeBars bars, then change track. */
       var bar = Math.floor(this.stepIdx / STEPS);
-      if (this.radio && bar >= this.trackEnd) { this.next(); return; }
+      if (this.radio && bar >= this.trackEnd) {
+        this.nextAt(this.nextTime);
+        dur = this.stepDur();
+        bar = 0;
+      }
       if (this.radio && bar >= this.trackEnd - this.fadeBars) this.rampTrack(bar);
       this.syncEcho();
+      var ahead = (typeof document !== "undefined" && document.hidden) ? BG_LOOKAHEAD : LOOKAHEAD;
       var guard = 0;
-      while (this.nextTime < now + LOOKAHEAD && guard++ < 256) {
+      while (this.nextTime < now + ahead && guard++ < 256) {
+        // The lookahead can cross a track boundary. Switch here so old-track
+        // notes are never scheduled past it and killed on the next wakeup.
+        if (this.radio && this.stepIdx >= this.trackEnd * STEPS) {
+          this.nextAt(this.nextTime);
+          dur = this.stepDur();
+          this.syncEcho();
+        }
         if (this.stepIdx % STEPS === 0) this.writeBar(Math.floor(this.stepIdx / STEPS));
         this.playStep(this.plan, this.stepIdx % STEPS, this.nextTime, dur);
         this.stepIdx++;

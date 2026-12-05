@@ -64,7 +64,7 @@ radio.play();
 | `state()` | a plain object: track, key, bpm, progression, bar, section, seed |
 | `stats()` | notes played, bars played, playing |
 | `analyser()` | the AnalyserNode, for meters and scopes |
-| `on(event, fn)` / `off(event, fn)` | events: `play`, `stop`, `track`, `rate` |
+| `on(event, fn)` / `off(event, fn)` | events: `play`, `stop`, `track`, `rate`, `blocked` |
 | `dispose()` | stop and close the audio context |
 | `like()` / `dislike()` | rate the current track (+1 / -1), same again clears |
 | `rate(v)` | rate explicitly: +1, -1, or 0 to clear |
@@ -95,6 +95,11 @@ record in a different order:
   closes per section, and a tempo synced echo on the lead and arps.
 
 Volume 0.75, tempo 125, seed `"chipwave"` if you pass nothing at all. Tempo lives in an 80-180 bpm box.
+
+If the browser rejects autoplay, `play()` resolves but `state().blocked` becomes true,
+the transport stops and the `blocked` event fires. Call `play()` again from a user
+gesture to retry. While a tab is hidden, the scheduler plans 1.25 seconds ahead so
+one-second timer throttling does not leave gaps between scheduler wakeups.
 
 ## Using it from a CDN
 

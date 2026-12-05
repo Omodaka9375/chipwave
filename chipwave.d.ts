@@ -49,7 +49,7 @@ declare class Chipwave {
   stats(): { notes: number; bars: number; playing: boolean };
   /** The AnalyserNode, for meters and scopes. */
   analyser(): AnalyserNode;
-  /** Subscribe to an event: "play", "stop", "track" or "rate". */
+  /** Subscribe to an event: "play", "stop", "track", "rate" or "blocked". */
   on(event: string, fn: (state: Chipwave.State) => void): Chipwave;
   /** Unsubscribe. */
   off(event: string, fn: (state: Chipwave.State) => void): Chipwave;
@@ -115,6 +115,8 @@ declare namespace Chipwave {
     rating: number;
     volume: number;
     swing: number;
+    /** True after autoplay was rejected; call play() from a user gesture to retry. */
+    blocked: boolean;
   }
 
   const VERSION: string;

@@ -119,6 +119,16 @@ var timers = [];
 
 function install() {
   global.AudioContext = function (o) { return makeContext(); };
+  global.document = {
+    hidden: false,
+    listener: null,
+    addEventListener: function (type, fn) {
+      if (type === "visibilitychange") this.listener = fn;
+    },
+    removeEventListener: function (type) {
+      if (type === "visibilitychange") this.listener = null;
+    }
+  };
   started.length = 0;
   nodesMade.osc = nodesMade.gain = nodesMade.buf = nodesMade.bufsrc = 0;
   global.setInterval = function (fn) { timers.push(fn); return -1; };
@@ -129,6 +139,7 @@ function uninstall() {
   global.setInterval = realSet;
   global.clearInterval = realClear;
   delete global.AudioContext;
+  delete global.document;
   timers = [];
 }
 
@@ -305,6 +316,139 @@ nanW.stop();
   w.stop();
 }
 
+/* 11d. Hidden tabs schedule past the next 1 Hz wakeup. */
+{
+  install();
+  var bgW = Chipwave.create({ seed: 1 });
+  bgW.play();
+  bgW.ctx.currentTime = 0;
+  global.document.hidden = true;
+  bgW.nextTime = 0.10;
+  bgW.tick();
+  ok(bgW.nextTime >= 1.25, "hidden-tab lookahead covers a 1 Hz timer: " + bgW.nextTime.toFixed(3));
+  global.document.hidden = false;
+  bgW.nextTime = bgW.ctx.currentTime + 0.06;
+  bgW.tick();
+  ok(bgW.nextTime <= bgW.ctx.currentTime + 1.0, "visible-tab lookahead stays short: " + bgW.nextTime.toFixed(3));
+  global.document.hidden = true;
+  var oldSeed = bgW.seed, oldStarts = started.length;
+  bgW.nextTime = bgW.ctx.currentTime + 0.1;
+  bgW.stepIdx = bgW.trackEnd * 16 - 1; // boundary is crossed inside the lookahead loop
+  var boundaryTime = bgW.nextTime + bgW.stepDur(); // one old-track step remains before the boundary
+  var playedSteps = [], realPlayStep = bgW.playStep;
+  bgW.playStep = function (plan, pos, t, dur) {
+    playedSteps.push({ pos: pos, t: t, dur: dur });
+    return realPlayStep.call(this, plan, pos, t, dur);
+  };
+  bgW.tick();
+  ok(bgW.seed !== oldSeed && started.length > oldStarts, "track replacement is scheduled in the same hidden-tab wakeup");
+  var replacementStarts = started.slice(oldStarts).map(function (s) { return s.t; });
+  var firstReplacement = Math.min.apply(Math, replacementStarts);
+  ok(firstReplacement >= boundaryTime && firstReplacement < boundaryTime + 0.25,
+    "replacement notes start at the track boundary, not one timer wakeup later");
+  var newTrackSteps = playedSteps.filter(function (p) { return p.t >= boundaryTime; });
+  ok(newTrackSteps.length > 1 &&
+    newTrackSteps.every(function (p) { return p.dur === bgW.stepDur(); }) &&
+    Math.abs(newTrackSteps[1].t - newTrackSteps[0].t - bgW.stepDur()) < 0.000001,
+    "replacement steps use the new track tempo immediately");
+  global.document.listener();
+  ok(global.document.listener !== null, "visibility listener is installed");
+  bgW.dispose();
+  var continuousW = Chipwave.create({ seed: 3, radioBars: 8 });
+  continuousW.play();
+  var continuous = true;
+  global.document.hidden = true;
+  for (var sec = 0; sec < 30; sec++) {
+    continuousW.ctx.currentTime = sec;
+    continuousW.tick();
+    if (continuousW.nextTime < sec + 1) continuous = false;
+  }
+  ok(continuous, "30 one-second hidden-tab wakeups keep notes scheduled ahead");
+  continuousW.dispose();
+  ok(global.document.listener === null, "dispose removes the visibility listener");
+}
+
+/* 11e. Autoplay rejection stops the transport and emits "blocked". */
+var blockedW = Chipwave.create({ seed: 1 });
+var blockedEvents = 0;
+blockedW.on("blocked", function (s) {
+  blockedEvents++;
+  ok(s.blocked, "blocked event carries the blocked state");
+});
+blockedW.ensure();
+blockedW.ctx.state = "suspended";
+blockedW.ctx.resume = function () { return Promise.reject(new Error("gesture required")); };
+var blockedPromise = blockedW.play().then(function () {
+  ok(blockedW.state().blocked, "state exposes rejected autoplay");
+  ok(!blockedW.playing, "rejected autoplay stops the transport");
+  ok(blockedEvents === 1, "blocked event fires once");
+  blockedW.ctx.state = "suspended";
+  blockedW.ctx.resume = function () {
+    blockedW.ctx.state = "running";
+    return Promise.resolve();
+  };
+  return blockedW.play();
+}).then(function () {
+  ok(!blockedW.state().blocked && blockedW.playing, "a later user gesture clears blocked state");
+  blockedW.dispose();
+}, function (err) {
+  blockedW.dispose();
+  throw err;
+});
+
+/* 11f. Stop while resume is pending must not report blocked. */
+var pendingW = Chipwave.create({ seed: 1 });
+var pendingReject, pendingBlocked = 0;
+pendingW.on("blocked", function () { pendingBlocked++; });
+pendingW.ensure();
+pendingW.ctx.state = "suspended";
+pendingW.ctx.resume = function () {
+  return new Promise(function (resolve, reject) { pendingReject = reject; });
+};
+var pendingPlay = pendingW.play();
+pendingW.stop();
+pendingReject(new Error("late rejection"));
+var pendingPromise = pendingPlay.then(function () {
+  ok(pendingBlocked === 0 && !pendingW.state().blocked, "late rejection after stop is ignored");
+  pendingW.dispose();
+}, function (err) {
+  pendingW.dispose();
+  throw err;
+});
+
+/* 11g. An obsolete rejection cannot cancel a newer retry. */
+var retryW = Chipwave.create({ seed: 1 });
+var rejectFirst, resolveSecond, retryBlocked = 0;
+retryW.on("blocked", function () { retryBlocked++; });
+retryW.ensure();
+retryW.ctx.state = "suspended";
+retryW.ctx.resume = function () {
+  return new Promise(function (resolve, reject) { rejectFirst = reject; });
+};
+var retryFirst = retryW.play();
+retryW.ctx.resume = function () {
+  return new Promise(function (resolve) { resolveSecond = resolve; });
+};
+var retrySecond = retryW.play(); // overlapping retry; no intervening stop
+ok(retryW._resumeSeq === 2, "each resume attempt gets a new generation");
+rejectFirst(new Error("obsolete rejection"));
+var retryPromise = retryFirst.then(function () {
+  ok(retryW.playing && !retryW.state().blocked && retryBlocked === 0, "old rejection cannot stop the newer retry");
+  resolveSecond();
+  return retrySecond;
+}).then(function () {
+  ok(retryW.playing && !retryW.state().blocked, "successful retry stays playing");
+  retryW.dispose();
+}, function (err) {
+  retryW.dispose();
+  throw err;
+});
+
+/* 11h. Bound DOM callbacks cannot turn a manual next() into a boundary jump. */
+var eventW = Chipwave.create({ seed: 1 });
+eventW.next({ type: "click" });
+ok(isFinite(eventW.nextTime), "manual next ignores event arguments");
+
 /* 12. Seeded from strings and numbers alike. */
 ok(Chipwave.create({ seed: 42 }).state().seed === 42, "numeric seed passes through");
 ok(Chipwave.create({ seed: "abc" }).state().seed > 0, "string seed hashes");
@@ -326,8 +470,13 @@ try {
 ok(!crash, "300 seeds, no crash (" + sweep + " done)" + (crash ? ": " + crash.message + "\n" + crash.stack : ""));
 
 var total = started.length;
-uninstall();
-
-console.log("checks " + (checks - fail) + "/" + checks + ", scheduled starts " + total);
-console.log(fail ? "FAILED" : "OK");
-process.exit(fail ? 1 : 0);
+Promise.all([blockedPromise, pendingPromise, retryPromise]).then(function () {
+  uninstall();
+  console.log("checks " + (checks - fail) + "/" + checks + ", scheduled starts " + total);
+  console.log(fail ? "FAILED" : "OK");
+  process.exit(fail ? 1 : 0);
+}, function (err) {
+  uninstall();
+  console.error(err && err.stack || err);
+  process.exit(1);
+});

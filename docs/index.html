@@ -503,7 +503,7 @@
   function paint() {
     var s = w.state();
     var live = $("mLive");
-    live.textContent = w.playing ? "LIVE" : "OFF AIR";
+    live.textContent = s.blocked ? "CLICK TUNE IN" : (w.playing ? "LIVE" : "OFF AIR");
     live.classList.toggle("off", !w.playing);
     var p = $("btnPlay");
     p.textContent = s.playing ? "STOP" : "TUNE IN";
@@ -516,7 +516,7 @@
   paint();
   syncVol();
   // Leaving a run by hand (random, another seed, tune, stop) clears the button.
-  ["play", "stop", "track", "rate"].forEach(function (ev) {
+  ["play", "stop", "track", "rate", "blocked"].forEach(function (ev) {
     w.on(ev, function () { if (ev === "stop") leaveRun(); paint(); });
   });
   setInterval(function () {
