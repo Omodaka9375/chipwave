@@ -130,6 +130,10 @@ one-second timer throttling does not leave gaps between scheduler wakeups.
 
 ## Releases
 
+**1.2.2** - mix rebalance: kick, snare and bass pulled down toward the
+melodic voices and the sidechain pump shallowed, so drums stop burying
+the mix.
+
 **1.2.1** - track transitions no longer step in loudness: the outgoing fade
 lands on a blend floor and the incoming track recovers over the fade window
 (the compressor was innocent; the gain schedule was the bug).
