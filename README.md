@@ -69,7 +69,8 @@ radio.play();
 | `on(event, fn)` / `off(event, fn)` | events: `play`, `stop`, `track`, `rate`, `blocked` |
 | `dispose()` | stop and close the audio context |
 | `like()` / `dislike()` | rate the current track (+1 / -1), same again clears |
-| `rate(v)` | rate explicitly: +1, -1, or 0 to clear |
+| `rate(v)` | rate explicitly: +1, -1, or 0 to clear. Ratings persist across reloads |
+| `ratingsMap()` | a copy of every rating: `{ "1234": 1, "5678": -1 }` (seed keys, ±1 values) |
 | `setGenreLock(name)` / `setGenreLock(null)` | lock into one genre band, or unlock |
 | `getGenreLock()` | the locked genre name, or null |
 | `Chipwave.create(options)` | static factory, same as `new Chipwave(options)` |
@@ -126,6 +127,17 @@ one-second timer throttling does not leave gaps between scheduler wakeups.
 <script src="https://unpkg.com/chipwave/chipwave.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/chipwave/chipwave.js"></script>
 ```
+
+## Releases
+
+**1.2.0** - ratings persist across reloads (localStorage, guarded), new
+`ratingsMap()` for building on the thumbs, vinyl bed toned down, and
+summing nodes pin explicit stereo so track starts no longer click.
+
+**1.1.0** - per-track lead synth patches, genre-weighted scales and rhythms,
+cadence-weighted chord harmony, voice-led pads, sidechain pump, arpeggio
+rework, autoplay rejection surfaced (`blocked` event), background-tab
+scheduling, NaN-safe clamps, `plan` getter with full type definitions.
 
 ## One file, six voices, no deps
 

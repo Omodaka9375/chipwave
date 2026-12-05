@@ -33,6 +33,9 @@ declare class Chipwave {
   setSeed(seed: number | string): Chipwave;
   /** Rate the current track: +1 or -1 (0 clears). Pressing again clears it. */
   rate(v: number): Chipwave;
+  /** A copy of the full ratings map: keys are seed numbers (as strings),
+   *  values +1 or -1. Ratings persist across reloads in the browser. */
+  ratingsMap(): { [seed: string]: 1 | -1 };
   /** Thumbs up the current track. */
   like(): Chipwave;
   /** Thumbs down the current track. */
