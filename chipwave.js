@@ -45,9 +45,20 @@
     lydian: [0, 2, 4, 6, 7, 9, 11],
     harmonic: [0, 2, 3, 5, 7, 8, 11],
     minorPent: [0, 3, 5, 7, 10],
-    insen: [0, 2, 3, 7, 8]
+    insen: [0, 1, 5, 7, 10]
   };
   var SCALE_NAMES = Object.keys(SCALES);
+  /* Genre-weighted palettes. Each entry is [scale, weight]; one seeded pick. */
+  var GENRE_SCALES = {
+    lofi: [["dorian", 4], ["minorPent", 3], ["major", 2], ["minor", 1]],
+    drift: [["dorian", 4], ["minorPent", 3], ["major", 2], ["minor", 1]],
+    chill: [["dorian", 4], ["minorPent", 3], ["major", 2], ["minor", 1]],
+    groove: [["dorian", 4], ["mixolydian", 3], ["minorPent", 3], ["major", 1]],
+    turbo: [["minor", 4], ["harmonic", 2], ["phrygian", 1], ["minorPent", 2]],
+    frenzy: [["minor", 4], ["harmonic", 3], ["phrygian", 2], ["minorPent", 1]]
+  };
+  /* In sen is a rare colour, never a whole station's default flavour. */
+  Object.keys(GENRE_SCALES).forEach(function (g) { GENRE_SCALES[g].push(["insen", 0.25]); });
 
   /* Harmony. A Markov chain of chord moves. Each row is "from degree" and
    * the columns are weighted chances for "to degree". The chain walks a new
@@ -193,7 +204,30 @@
 
   function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
   function chance(rng, p) { return rng() < p; }
+
+  function pickWeighted(rng, entries) {
+    var total = entries.reduce(function (sum, e) { return sum + e[1]; }, 0);
+    var at = rng() * total;
+    for (var i = 0; i < entries.length; i++) {
+      at -= entries[i][1];
+      if (at < 0) return entries[i][0];
+    }
+    return entries[entries.length - 1][0];
+  }
   function freq(midi) { return 440 * Math.pow(2, (midi - 69) / 12); }
+
+  /* Bright pulse harmonics become fatiguing above the treble register. Roll
+   * level and cutoff down gradually rather than hard-limiting the melody. */
+  function highLeadGain(midi) {
+    var x = Math.min(1, Math.max(0, (midi - 84) / 24));
+    return 1 - 0.45 * x;
+  }
+  function highLeadCutoff(midi) {
+    if (midi <= 84) return 9000;
+    if (midi >= 108) return 4000;
+    var x = (midi - 84) / 24;
+    return 9000 * Math.exp(Math.log(4000 / 9000) * x);
+  }
 
   /* Scale degree to semitones above tonic. Accepts any integer degree. */
   function scaleNote(scale, degree) {
@@ -304,7 +338,8 @@
 
   function buildSong(rng, o) {
     var lofi = o.genre === "lofi";
-    var scaleName = o.scale && SCALES[o.scale] ? o.scale : pick(rng, SCALE_NAMES);
+    var scaleName = o.scale && SCALES[o.scale] ? o.scale :
+      (GENRE_SCALES[o.genre] ? pickWeighted(rng, GENRE_SCALES[o.genre]) : pick(rng, SCALE_NAMES));
     return {
       scaleName: scaleName,
       scale: SCALES[scaleName],
@@ -791,6 +826,12 @@
       this.w25 = pulseWave(ac, 0.25);
       this.w50 = pulseWave(ac, 0.5);
       this.w12 = pulseWave(ac, 0.125);
+
+      /* Dedicated lead tone path. Per-note pitch-dependent low-pass keeps
+       * high pulse harmonics smooth without dulling the arp or drums. */
+      var leadBus = this.leadBus = ac.createGain();
+      leadBus.gain.value = 1;
+      leadBus.connect(lp);
       return ac;
     },
 
@@ -956,14 +997,16 @@
            * pass through, so the line locks to the harmony. */
           if (rh[i] % 4 === 0) degAbs = deg + (mIdx === 0 ? 0 : (mDeg[mIdx] - mDeg[0]) % 3);
           if (arc < 0 && i === rh.length - 1) degAbs = deg;    // answer settles on the root
-          var note = foldRegister(72 + s.root + cfg.oct + scaleNote(s.scale, degAbs), 62, 96);
+          var note = foldRegister(72 + s.root + cfg.oct + scaleNote(s.scale, degAbs), 62, 91);
           var steps = (i + 1 < rh.length ? Math.min(rh[i + 1] - rh[i], 6) : 4) * 0.95;
           plan.lead.push({
             pos: rh[i],
             n: note,
             steps: steps,
             gain: (0.9 + rng() * 0.35) * cfg.lgain * (arc < 0 ? 0.92 : 1),
-            wave: phraseWave,
+            /* Keep the thin 12.5% pulse in low phrases and quiet echoes,
+             * but soften it when the primary melody climbs high. */
+            wave: phraseWave === "w12" && note >= 84 ? "w25" : phraseWave,
             twin: s.unison && cfg.twin,
             pan: (i % 2 ? 0.35 : -0.35),
             /* Keygen tricks: portamento from the last note, and a shallow
@@ -1055,7 +1098,7 @@
         for (var sp = 0; sp < ns; sp++) {
           var sPos = 2 + 2 * Math.floor(this.crng() * 7);
           var sN = foldRegister(96 + s.root + scaleNote(s.scale, deg + 7 + Math.floor(this.crng() * 5)), 84, 108);
-          plan.lead.push({ pos: sPos, n: sN, steps: 1, gain: 0.5, wave: "w12", pan: this.crng() < 0.5 ? -0.5 : 0.5 });
+          plan.lead.push({ pos: sPos, n: sN, steps: 1, gain: 0.42, wave: "w12", pan: this.crng() < 0.5 ? -0.5 : 0.5 });
         }
       }
       if (this.fill) {
@@ -1076,17 +1119,17 @@
       for (i = 0; i < plan.pad.length; i++) if (plan.pad[i].pos === pos) this.vPad(plan.pad[i], t, sd);
       for (i = 0; i < plan.trem.length; i++) if (plan.trem[i].pos === pos) this.vTrem(plan.trem[i], t, sd);
       for (i = 0; i < plan.bass.length; i++) if (plan.bass[i].pos === pos) this.vBass(plan.bass[i], t, sd);
-      for (i = 0; i < plan.arp.length; i++) if (plan.arp[i].pos === pos) this.vTone(this.w25, plan.arp[i], t, sd, 0.055, -0.2, true);
+      for (i = 0; i < plan.arp.length; i++) if (plan.arp[i].pos === pos) this.vTone(this.w25, plan.arp[i], t, sd, 0.055, -0.2, true, false);
       for (i = 0; i < plan.lead.length; i++) {
         if (plan.lead[i].pos !== pos) continue;
         var ln = plan.lead[i];
-        this.vTone(this[ln.wave], ln, t, sd, 0.13 * ln.gain * (ln.twin ? 0.62 : 1), ln.pan, true);
+        this.vTone(this[ln.wave], ln, t, sd, 0.13 * ln.gain * (ln.twin ? 0.62 : 1), ln.pan, true, true);
         /* Detuned unison: the same line a few cents apart, chip chorus.
          * Each voice ducks so the pair sums to one lead. Busy sections set
          * twin false, so the sprint never doubles. */
         if (ln.twin) {
           var twin = { pos: ln.pos, n: ln.n, steps: ln.steps, gain: ln.gain, wave: ln.wave, pan: -ln.pan, slideFrom: ln.slideFrom, vib: ln.vib, cents: 9 };
-          this.vTone(this[ln.wave], twin, t, sd, 0.13 * ln.gain * 0.62, twin.pan, true);
+          this.vTone(this[ln.wave], twin, t, sd, 0.13 * ln.gain * 0.62, twin.pan, true, true);
         }
       }
       for (i = 0; i < plan.drums.length; i++) if (plan.drums[i].pos === pos) this.vDrum(plan.drums[i], t);
@@ -1116,7 +1159,7 @@
       return hold + rel + 0.01;
     },
 
-    vTone: function (wave, n, t, sd, peak, pan, send) {
+    vTone: function (wave, n, t, sd, peak, pan, send, isLead) {
       var ac = this.ctx;
       var osc = ac.createOscillator();
       osc.setPeriodicWave(wave);
@@ -1142,16 +1185,26 @@
         }
       }
       var g = ac.createGain();
-      var end = this.envelope(g, t, n.steps * sd, peak);
+      var end = this.envelope(g, t, n.steps * sd, peak * (isLead ? highLeadGain(n.n) : 1));
       osc.connect(g);
       var tail = g;
+      if (isLead) {
+        /* Per-note filtering avoids one high note changing the cutoff of a
+         * simultaneous low lead or echo. */
+        var tone = ac.createBiquadFilter();
+        tone.type = "lowpass";
+        tone.frequency.setValueAtTime(highLeadCutoff(n.n), t);
+        tone.Q.value = 0.35;
+        g.connect(tone);
+        tail = tone;
+      }
       if (pan) {
         var p = ac.createStereoPanner();
         p.pan.value = pan;
-        g.connect(p);
+        tail.connect(p);
         tail = p;
       }
-      tail.connect(this.lp);
+      tail.connect(isLead ? this.leadBus : this.lp);
       if (send) tail.connect(this.wet);
       osc.start(t);
       osc.stop(end);

@@ -76,9 +76,10 @@ radio.play();
 ## How the music works
 
 Every track is a pure function of a 32 bit seed, through a mulberry32
-generator. The seed picks a scale, a key, a chord family and a full set of
-performance habits, so two tracks sound like different records, not the same
-record in a different order:
+generator. The seed picks a genre-weighted scale, a key, a chord family and a
+full set of performance habits, so two tracks sound like different records, not
+the same record in a different order. Slow genres favour dorian, pentatonic and
+major colours; faster genres lean minor and harmonic, with rare insen colour:
 
 - each track opens with its own intro: drone, arp only, bass and hats, or a
   soft build. Four shapes, chosen by the seed.
@@ -93,6 +94,8 @@ record in a different order:
   eighth bar in build sections.
 - a master compressor (where the engine has one), a lowpass that opens and
   closes per section, and a tempo synced echo on the lead and arps.
+- primary leads stay below MIDI 92; high notes use softer pulse waves,
+  per-note lowpass filtering (9 kHz down to 4 kHz) and a gradual gain taper.
 
 Volume 0.75, tempo 125, seed `"chipwave"` if you pass nothing at all. Tempo lives in an 80-180 bpm box.
 

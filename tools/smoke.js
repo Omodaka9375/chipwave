@@ -21,6 +21,7 @@ function near(a, b, tol, msg) { ok(Math.abs(a - b) <= tol, msg + " (got " + a + 
 /* ------------------------------------------------------------- mock Audio */
 
 var started = [];      // {node, t}
+var filtersMade = [];  // every BiquadFilter created by the engine
 var nodesMade = { osc: 0, gain: 0, buf: 0, bufsrc: 0 };
 
 function param(v) {
@@ -94,7 +95,7 @@ function makeContext() {
     sampleRate: 48000,
     destination: new BaseNode(),
     createGain: function () { return new GainNode(); },
-    createBiquadFilter: function () { return new Biquad(); },
+    createBiquadFilter: function () { var b = new Biquad(); filtersMade.push(b); return b; },
     createStereoPanner: function () { return new Panner(); },
     createDelay: function () { return new Delay(); },
     createDynamicsCompressor: function () { return new Compressor(); },
@@ -130,6 +131,7 @@ function install() {
     }
   };
   started.length = 0;
+  filtersMade.length = 0;
   nodesMade.osc = nodesMade.gain = nodesMade.buf = nodesMade.bufsrc = 0;
   global.setInterval = function (fn) { timers.push(fn); return -1; };
   global.clearInterval = function () { };
@@ -448,6 +450,79 @@ var retryPromise = retryFirst.then(function () {
 var eventW = Chipwave.create({ seed: 1 });
 eventW.next({ type: "click" });
 ok(isFinite(eventW.nextTime), "manual next ignores event arguments");
+
+/* 11i. High leads are filtered and tapered per note; arps stay untouched. */
+install();
+var toneW = Chipwave.create({ seed: 1 });
+toneW.analyser();
+var tonePeaks = [];
+toneW.envelope = function (g, t, dur, peak) { tonePeaks.push(peak); return t + dur; };
+function toneAt(midi, lead) {
+  var before = filtersMade.length;
+  var note = { n: midi, steps: 2, gain: 1, wave: "w25", slideFrom: 0, vib: false };
+  toneW.vTone(toneW.w25, note, 1, 0.125, 0.13, 0, false, lead);
+  var created = filtersMade.slice(before);
+  return { cutoff: created.length ? created[0].frequency.value : null,
+           filters: created.length, peak: tonePeaks[tonePeaks.length - 1] };
+}
+var lowTone = toneAt(72, true), highTone = toneAt(108, true), arpTone = toneAt(108, false);
+ok(lowTone.cutoff === 9000 && highTone.cutoff === 4000, "lead cutoff follows pitch: " + lowTone.cutoff + " -> " + highTone.cutoff);
+ok(Math.abs(highTone.peak / lowTone.peak - 0.55) < 0.000001, "MIDI 108 lead gain is tapered to 55 percent");
+ok(arpTone.filters === 0 && arpTone.peak === lowTone.peak, "arp voices keep their filter and gain");
+ok(toneW.leadBus !== undefined, "dedicated lead bus exists");
+toneW.dispose();
+uninstall();
+
+/* 11j. Scale palettes stay valid, rare insen is real insen, leads cap at 91. */
+install();
+var scaleValid = true, leadRangeValid = true, highWaveValid = true, highPrimarySeen = 0;
+for (var ss = 0; ss < 120; ss++) {
+  var scaleW = Chipwave.create({ seed: ss + 1 });
+  scaleW.analyser();
+  var key = scaleW.state().key;
+  var scaleName = key.slice(key.indexOf(" ") + 1);
+  if (!Chipwave.SCALES[scaleName]) scaleValid = false;
+  for (var sb = 0; sb < 16; sb++) {
+    scaleW.writeBar(sb);
+    for (var sl = 0; sl < scaleW.plan.lead.length; sl++) {
+      var lead = scaleW.plan.lead[sl];
+      if (lead.twin === undefined) continue; // echo or sparkle, not the primary melody
+      if (lead.n > 91) leadRangeValid = false;
+      if (lead.n >= 84) {
+        highPrimarySeen++;
+        if (lead.wave === "w12") highWaveValid = false;
+      }
+    }
+  }
+  scaleW.dispose();
+}
+ok(scaleValid, "120 generated songs use declared scales");
+ok(Chipwave.SCALES.insen.join(",") === "0,1,5,7,10", "insen uses the standard intervals");
+ok(leadRangeValid, "primary lead register stays at or below MIDI 91");
+ok(highWaveValid && highPrimarySeen > 0, "high primary leads avoid the harsh 12.5% pulse");
+
+/* 11k. Each genre draws only from its intended palette. */
+var PALETTES = {
+  lofi: ["dorian", "minorPent", "major", "minor", "insen"],
+  drift: ["dorian", "minorPent", "major", "minor", "insen"],
+  chill: ["dorian", "minorPent", "major", "minor", "insen"],
+  groove: ["dorian", "mixolydian", "minorPent", "major", "insen"],
+  turbo: ["minor", "harmonic", "phrygian", "minorPent", "insen"],
+  frenzy: ["minor", "harmonic", "phrygian", "minorPent", "insen"]
+};
+Object.keys(PALETTES).forEach(function (genre) {
+  var paletteValid = true;
+  for (var ps = 1; ps <= 100; ps++) {
+    var paletteW = Chipwave.create({ seed: ps });
+    paletteW.setGenreLock(genre);
+    paletteW.next();                 // build a fresh track inside this genre
+    var pk = paletteW.state().key;
+    var psName = pk.slice(pk.indexOf(" ") + 1);
+    if (paletteW.state().genre !== genre || PALETTES[genre].indexOf(psName) < 0) paletteValid = false;
+    paletteW.dispose();
+  }
+  ok(paletteValid, genre + " uses its weighted scale palette");
+});
 
 /* 12. Seeded from strings and numbers alike. */
 ok(Chipwave.create({ seed: 42 }).state().seed === 42, "numeric seed passes through");
