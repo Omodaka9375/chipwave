@@ -287,9 +287,10 @@
   @media (max-width: 860px) {
     .two-col { padding-right: 0; }
     .side { position: static; width: 100%; }
-    .keys { gap: 4px 10px; row-gap: 6px; padding: 8px 2px 6px; }
-    .keys .keys-links { margin-left: auto; padding-left: 0; width: 100%; text-align: right; }
-    .keys.pl-keys { justify-content: flex-end; }
+    .keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 8px 12px; padding: 10px 12px 8px; }
+    .keys .keys-links { padding-left: 0; grid-column: 1 / -1; text-align: right; }
+    .keys.pl-keys { grid-template-columns: 1fr; }
   }
 </style>
 </head>
