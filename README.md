@@ -8,7 +8,7 @@ data, no dependencies, no network. The station writes its own music live from
 a seed and a small music model: drums, bass, arpeggios, lead lines, sections,
 fills and echo. The same seed always plays the same music, note for note.
 
-Demo: https://omodaka9375.github.io/chipwave/docs/
+Demo: [ChipWave 24/7 Radio](https://omodaka9375.github.io/chipwave/)
 
 ```html
 <script src="chipwave.js"></script>
