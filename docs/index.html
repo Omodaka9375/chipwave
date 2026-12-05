@@ -234,8 +234,11 @@
   .pl li .x:hover { color: var(--mag); }
   .pl .empty { color: var(--dim); font-size: 11px; padding: 6px 0; }
 
-  button.install { background: var(--panel2); color: var(--green);
-                   border-color: var(--green); }
+  button.install {
+    background: var(--panel2); color: var(--green);
+    border-color: var(--green); padding: 6px 9px; font-size: 14px;
+    line-height: 1; font-family: "Silkscreen", monospace;
+  }
   button.install:hover { color: #8ff0b8; border-color: #8ff0b8; }
   .overlay {
     position: fixed; inset: 0; background: rgba(5, 5, 16, 0.72);
@@ -289,7 +292,7 @@
     .side { position: static; width: 100%; }
     .keys { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
             gap: 8px 12px; padding: 10px 12px 8px; }
-    .keys .keys-links { padding-left: 0; grid-column: 1 / -1; text-align: right; }
+    .keys .keys-links { padding-left: 0; text-align: right; justify-self: end; }
     .keys.pl-keys { grid-template-columns: 1fr; }
   }
 </style>
@@ -320,7 +323,7 @@
       <button id="btnRandom" title="a brand new song nobody has heard">RANDOM</button>
       <button id="btnSave" title="keep this track in your playlist">SAVE</button>
       <button id="btnShare" title="copy a link that opens the radio on this exact song">SHARE SONG</button>
-      <button id="btnInstall" class="install" title="install chipwave as an app on this device" hidden>INSTALL APP</button>
+      <button id="btnInstall" class="install" title="install chipwave as an app on this device" aria-label="install chipwave as an app" hidden>&#11015;&#xFE0E;</button>
       <div class="vol">
         VOL
         <input type="range" id="vol" min="0" max="100" value="75" aria-label="volume">
