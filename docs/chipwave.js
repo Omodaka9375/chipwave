@@ -161,8 +161,13 @@
     ["main", "main", "halftime", "main", "dbltime", "dbltime", "break", "main"]
   ];
 
-  /* Arp contour variants, as chord-tone indices. */
-  var ARP_SHAPES = [[0, 1, 2, 1], [0, 2, 1, 2], [0, 1, 2, 3], [2, 1, 0, 1], [0, 2, 1, 0]];
+  /* Arp contour variants, as chord-tone indices. Mixed directions and
+   * pedals so consecutive tracks do not all shimmer the same way. */
+  var ARP_SHAPES = [
+    [0, 1, 2, 1], [0, 2, 1, 2], [0, 1, 2, 3], [2, 1, 0, 1], [0, 2, 1, 0],
+    [0, 1, 2, 3, 2, 1], [2, 3, 0, 3], [0, 2, 1, 3], [0, 0, 1, 2], [1, 2, 3, 2],
+    [0, 2, 3, 2, 1, 2], [3, 2, 1, 0]
+  ];
 
   /* Track names, the way trackers wrote them: lowercase, "v2", "(lost mix)". */
   var WORD_A = ["neon", "pixel", "static", "lunar", "copper", "violet", "midnight", "turbo",
@@ -244,6 +249,12 @@
   function pick(rng, arr) { return arr[Math.floor(rng() * arr.length)]; }
   function chance(rng, p) { return rng() < p; }
 
+  /* Musical phrase arc: 0 at the barline, swelling to 1 mid-phrase, easing
+   * back at the end. Pure function, so it is deterministic. */
+  function phraseArc(bar, len) {
+    var ph = (bar % len) / (len - 1);
+    return Math.sin(ph * Math.PI);
+  }
   function pickWeighted(rng, entries) {
     var total = entries.reduce(function (sum, e) { return sum + e[1]; }, 0);
     var at = rng() * total;
@@ -1020,14 +1031,27 @@
       if (cfg.arp) {
         var rate = cfg.arp === "16th" ? 1 : 2;
         var shape = s.arpMode === "lift" ? [0, 1, 2, 1, 2, 1] : s.arpShape;
+        /* The arp breathes with the bar: rises to the 3rd/5th on the back
+         * half, drops back at the barline, with gentle ghost skips. */
+        var lift = phraseArc(bar, 8);           // 0..1 through the phrase
+        var skip = chance(rng, 0.5) ? 12 : 0;   // one octave colour per bar
+        var last = -99;
         for (i = 0; i < STEPS; i += rate) {
           if (!chance(rng, Math.min(1, s.density * cfg.dens))) continue;
-          oct = chance(rng, 0.3) ? 12 : 0;
-          var an = foldRegister(72 + s.root + cfg.oct + tones[shape[(i / rate) % shape.length] % tones.length] + oct, 62, 96);
+          var step = shape[(i / rate) % shape.length] % tones.length;
+          /* Smooth voice leading: never jump more than an octave from the
+           * previous arp note, fold into the arp band (below the lead). */
+          var raw = 72 + s.root + cfg.oct + scaleNote(s.scale, deg + step) + skip;
+          var an = foldRegister(raw, 60, 88);
+          if (last > -90 && Math.abs(an - last) > 14) an = foldRegister(raw - 12, 60, 88);
+          last = an;
+          /* Accent the strong steps, soften off-beats: 0.5..1.0 velocity. */
+          var vel = (i % 4 === 0 ? 1 : i % 2 === 0 ? 0.78 : 0.6) * (0.9 + lift * 0.2);
           plan.arp.push({
             pos: i,
             n: an,
-            steps: rate * 0.85
+            steps: rate * 0.85,
+            vel: vel
           });
         }
       }
@@ -1117,8 +1141,9 @@
           for (i = 0; i < 2; i++) {
             plan.arp.push({
               pos: 12 + i * 2,
-              n: 72 + s.root + scaleNote(s.scale, ansDeg + (i === 1 ? 2 : 0)),
-              steps: 2
+              n: foldRegister(72 + s.root + scaleNote(s.scale, ansDeg + (i === 1 ? 2 : 0)), 60, 88),
+              steps: 2,
+              vel: 0.9
             });
           }
         }
@@ -1202,7 +1227,7 @@
       for (i = 0; i < plan.pad.length; i++) if (plan.pad[i].pos === pos) this.vPad(plan.pad[i], t, sd);
       for (i = 0; i < plan.trem.length; i++) if (plan.trem[i].pos === pos) this.vTrem(plan.trem[i], t, sd);
       for (i = 0; i < plan.bass.length; i++) if (plan.bass[i].pos === pos) this.vBass(plan.bass[i], t, sd);
-      for (i = 0; i < plan.arp.length; i++) if (plan.arp[i].pos === pos) this.vTone(this.w25, plan.arp[i], t, sd, 0.055, -0.2, true, false);
+      for (i = 0; i < plan.arp.length; i++) if (plan.arp[i].pos === pos) this.vTone(this.w25, plan.arp[i], t, sd, 0.055 * (plan.arp[i].vel || 1), -0.2, true, false);
       for (i = 0; i < plan.lead.length; i++) {
         if (plan.lead[i].pos !== pos) continue;
         var ln = plan.lead[i];

@@ -557,6 +557,34 @@ Object.keys(PALETTES).forEach(function (genre) {
   ok(nonRootBeat1 > 0, "beat 1 lands on varied chord tones, not only the root (" + nonRootBeat1 + ")");
 }
 
+/* 11n. Arps: varied contours, accented strong beats, sane register and motion. */
+{
+  var shapesSeen = {}, arpOk = true, arpAccents = 0, arpChecked = 0, arpBandOk = true;
+  for (var aa = 1; aa <= 60; aa++) {
+    var aW = Chipwave.create({ seed: aa });
+    aW.analyser();
+    shapesSeen[aW.song.arpShape.join(",")] = true;
+    for (var ab = 0; ab < 16; ab++) {
+      aW.writeBar(ab);
+      var aPlan = aW.plan;
+      var aPrev = null;
+      for (var ai = 0; ai < aPlan.arp.length; ai++) {
+        var an = aPlan.arp[ai];
+        if (an.n < 60 || an.n > 88) arpBandOk = false;
+        if (aPrev !== null && Math.abs(an.n - aPrev) > 14) arpOk = false;
+        aPrev = an.n;
+        arpChecked++;
+        if (an.pos % 4 === 0 && an.vel >= 1) arpAccents++;
+      }
+    }
+    aW.dispose();
+  }
+  ok(Object.keys(shapesSeen).length >= 6, "arp contours vary across seeds: " + Object.keys(shapesSeen).length);
+  ok(arpBandOk, "arp register stays in the 60-88 band, under the lead");
+  ok(arpOk, "arp voice leading avoids octave jags");
+  ok(arpAccents > 100, "strong steps are accented (" + arpAccents + "/" + arpChecked + " checked)");
+}
+
 /* 11m. Stop silences the vinyl bed, and lofi tracks keep the hiss while playing. */
 install();
 var vW = Chipwave.create({ seed: 1 });
