@@ -1161,7 +1161,7 @@
       for (i = 0; i < cfg.kick.length; i++) hit("kick", cfg.kick[i], 1);
       for (i = 0; i < cfg.snare.length; i++) hit("snare", cfg.snare[i], 1);
       for (i = 0; i < cfg.hat.length; i++) {
-        hit("hat", cfg.hat[i], (cfg.hat.length > 8 ? 0.5 : s.hatVel) * (0.75 + this.drng() * 0.5));
+        hit("hat", cfg.hat[i], (cfg.hat.length > 8 ? 0.6 : s.hatVel) * (0.75 + this.drng() * 0.5));
       }
       for (i = 0; i < cfg.open.length; i++) hit("open", cfg.open[i], 0.7);
       /* Ghost notes: quiet in-between hits, the human feel. Sparse sections
@@ -1415,7 +1415,7 @@
         bp.Q.value = d.type === "open" ? 0.7 : 1.1;
         var hg = ac.createGain();
         var dur = d.type === "open" ? 0.19 : 0.035;
-        hg.gain.setValueAtTime(0.085 * d.vel + 0.0001, t);
+        hg.gain.setValueAtTime((d.type === "open" ? 0.115 : 0.13) * d.vel + 0.0001, t);
         hg.gain.exponentialRampToValueAtTime(0.001, t + dur);
         n2.connect(bp); bp.connect(hg);
         var pan = ac.createStereoPanner();
