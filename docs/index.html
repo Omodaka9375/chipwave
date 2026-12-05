@@ -681,8 +681,39 @@
       }
       g.stroke();
     } else {
-      g.strokeStyle = "#141628";
-      g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+      /* Off-air idle: loop a quiet fake carrier so the scope reads as a real
+       * radio waiting for the user to tune in. Pure functions of time - no
+       * audio nodes, no state, deterministic on every frame. */
+      var idle = performance.now() / 1000;
+      var breath = 0.55 + 0.45 * Math.sin(idle * 0.9);
+
+      /* dim spectrum bars, breathing with the carrier */
+      var bars = 80, bw = W / bars;
+      for (var i = 0; i < bars; i++) {
+        var wob = Math.sin(idle * 2.1 + i * 0.55) * 0.5 + 0.5;   // 0..1 shimmer
+        var env = Math.pow(Math.sin(i / bars * Math.PI), 1.5);   // hump shape
+        var v = (0.10 + 0.22 * wob) * env * breath;
+        var h = Math.max(2, v * (H * 0.66));
+        g.fillStyle = "#52E3E1";
+        g.globalAlpha = 0.10 + v * 0.5;
+        g.fillRect(i * bw + 1, H - h, bw - 2, h);
+      }
+      g.globalAlpha = 1;
+
+      /* slow sine-ish waveform, magenta at quarter strength */
+      g.strokeStyle = "#F056C7";
+      g.lineWidth = 2;
+      g.globalAlpha = 0.35;
+      g.beginPath();
+      for (var x = 0; x < W; x++) {
+        var u = x / W;
+        var y = H / 2 +
+          Math.sin(u * 14 + idle * 2.2) * (H * 0.07) * breath +
+          Math.sin(u * 5 - idle * 0.7) * (H * 0.04) * breath;
+        x === 0 ? g.moveTo(x, y) : g.lineTo(x, y);
+      }
+      g.stroke();
+      g.globalAlpha = 1;
     }
 
     /* painted-on track info */
