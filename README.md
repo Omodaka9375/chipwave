@@ -131,7 +131,22 @@ one-second timer throttling does not leave gaps between scheduler wakeups.
 
 `chipwave.js` is one UMD file that works as a script tag, an AMD module or a
 CommonJS require, and it is the whole package. It uses only Web Audio, so it
-runs in every modern browser. 
+runs in every modern browser.
+
+## Development
+
+The `tools/` folder is the dev kit. Clone the repo, then:
+
+```
+npm test              # smoke suite: determinism, scheduling, ratings, API contract
+npm run demo          # local server at http://localhost:8123/docs/
+node tools/motifcheck.js   # melody-quality sweep over 300 seeds
+node tools/density.js      # notes-per-bar arrangement profile for one seed
+```
+
+`smoke.js` mocks Web Audio, so the whole engine runs in node with no browser.
+The demo in `docs/` is served straight from the repo; `docs/chipwave.js` is a
+copy of the root engine file and must stay in sync.
 
 ## License
 
