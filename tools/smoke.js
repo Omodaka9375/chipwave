@@ -632,7 +632,7 @@ install();
   var ducked = null;
   dW.duck.gain.linearRampToValueAtTime = function (x, t) { ducked = x; };
   dW.vDrum({ type: "kick", vel: 1 }, 1.0);
-  ok(ducked === 0.55, "kick schedules the duck dip: " + ducked);
+  ok(ducked === 0.72, "kick schedules the duck dip: " + ducked);
   dW.dispose();
 }
 

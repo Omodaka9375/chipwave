@@ -1446,7 +1446,7 @@
       osc.frequency.value = freq(n.n);
       if (this.song.detune) osc.detune.value = (this.rng() - 0.5) * 2 * this.song.detune;
       var g = ac.createGain();
-      var end = this.envelope(g, t, n.steps * sd, 0.26);
+      var end = this.envelope(g, t, n.steps * sd, 0.21);
       osc.connect(g);
       g.connect(this.bassLp);
       osc.start(t);
@@ -1516,7 +1516,7 @@
         o.frequency.setValueAtTime(190, t);
         o.frequency.exponentialRampToValueAtTime(45, t + 0.075);
         var g = ac.createGain();
-        g.gain.setValueAtTime(0.34 * d.vel + 0.0001, t);
+        g.gain.setValueAtTime(0.26 * d.vel + 0.0001, t);
         g.gain.exponentialRampToValueAtTime(0.001, t + 0.13);
         o.connect(g);
         g.connect(this.lp);
@@ -1529,7 +1529,7 @@
           var now = ac.currentTime;
           this.duck.gain.cancelScheduledValues(now);
           this.duck.gain.setValueAtTime(this.duck.gain.value, now);
-          this.duck.gain.linearRampToValueAtTime(0.55, t + 0.015);
+          this.duck.gain.linearRampToValueAtTime(0.72, t + 0.015);
           this.duck.gain.setTargetAtTime(1, t + 0.03, 0.09);
         }
       } else if (d.type === "snare") {
@@ -1540,7 +1540,7 @@
         hp.type = "highpass";
         hp.frequency.value = 1400;
         var ng = ac.createGain();
-        ng.gain.setValueAtTime(0.16 * d.vel + 0.0001, t);
+        ng.gain.setValueAtTime(0.13 * d.vel + 0.0001, t);
         ng.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
         s.connect(hp); hp.connect(ng); ng.connect(this.lp);
         s.start(t); s.stop(t + 0.15);
@@ -1548,7 +1548,7 @@
         body.type = "triangle";
         body.frequency.value = 210;
         var bg = ac.createGain();
-        bg.gain.setValueAtTime(0.08 * d.vel + 0.0001, t);
+        bg.gain.setValueAtTime(0.065 * d.vel + 0.0001, t);
         bg.gain.exponentialRampToValueAtTime(0.001, t + 0.06);
         body.connect(bg); bg.connect(this.lp);
         body.start(t); body.stop(t + 0.07);
