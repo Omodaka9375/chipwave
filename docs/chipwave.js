@@ -65,13 +65,13 @@
    * chord every bar; the walk is seeded, so it never loops exactly but
    * always sounds like the same song's grammar. */
   var CHORD_MOVES = [
-    /* from 0 (i)  -> */ [[0, 3], [1, 2], [3, 2], [4, 3], [5, 4], [6, 1]],
-    /* from 1 (ii) -> */ [[4, 5], [0, 3], [3, 2]],
-    /* from 2 (iii) -> */ [[5, 5], [0, 3], [4, 2]],
-    /* from 3 (iv) -> */ [[0, 4], [4, 4], [1, 1], [5, 1]],
-    /* from 4 (v)  -> */ [[0, 5], [5, 3], [3, 2]],
-    /* from 5 (vi) -> */ [[3, 4], [4, 4], [1, 1], [0, 1]],
-    /* from 6 (vii) -> */ [[0, 6], [5, 4]]
+    /* from 0 (i)  -> */ [[0, 3], [1, 2], [3, 3], [4, 3], [5, 4], [6, 1], [2, 1]],
+    /* from 1 (ii) -> */ [[4, 5], [0, 3], [3, 2], [6, 1]],
+    /* from 2 (iii) -> */ [[5, 5], [0, 3], [4, 2], [1, 1]],
+    /* from 3 (iv) -> */ [[0, 3], [4, 4], [1, 1], [5, 2], [2, 1]],
+    /* from 4 (v)  -> */ [[0, 4], [5, 3], [3, 2], [1, 1], [6, 1]],
+    /* from 5 (vi) -> */ [[3, 4], [4, 4], [1, 2], [0, 1], [2, 1]],
+    /* from 6 (vii) -> */ [[0, 5], [5, 4], [1, 1]]
   ];
 
   /* Bass figures, in sixteenth note positions. */
@@ -155,7 +155,10 @@
     ["main", "lift", "drop", "main", "drive", "main"],
     ["drop", "main", "break", "main", "lift", "drive"],
     ["lift", "halftime", "main", "dbltime", "drop", "main"],
-    ["main", "halftime", "drop", "main", "dbltime", "break"]
+    ["main", "halftime", "drop", "main", "dbltime", "break"],
+    ["lift", "lift", "main", "main", "drop", "main", "break", "main"],
+    ["break", "lift", "main", "drop", "break", "drive", "main"],
+    ["main", "main", "halftime", "main", "dbltime", "dbltime", "break", "main"]
   ];
 
   /* Arp contour variants, as chord-tone indices. */
@@ -164,11 +167,17 @@
   /* Track names, the way trackers wrote them: lowercase, "v2", "(lost mix)". */
   var WORD_A = ["neon", "pixel", "static", "lunar", "copper", "violet", "midnight", "turbo",
     "wire", "crystal", "amber", "glitch", "solar", "paper", "hollow", "iron", "velvet", "cobalt",
-    "chrome", "gravity", "electric", "silent", "broken", "last"];
+    "chrome", "gravity", "electric", "silent", "broken", "last", "glass", "rust", "hazel", "quiet",
+    "digital", "wax", "cinder", "polar", "faded", "north", "summer", "tender", "cassette",
+    "porcelain", "obsidian", "salt"];
   var WORD_B = ["circuit", "bounce", "cathode", "halcyon", "ferry", "meadow", "signal", "rover",
     "marble", "lantern", "tundra", "beacon", "ricochet", "carousel", "monolith", "canal", "fable",
-    "droplet", "skyline", "voyage", "echoes", "highway", "mirage", "storm"];
-  var SUFFIX = ["", "", "", "", " v2", " (lost mix)", " '98", " (night mix)", " (intro mix)"];
+    "droplet", "skyline", "voyage", "echoes", "highway", "mirage", "storm", "harbour", "prism",
+    "willow", "orchard", "parallax", "arcade", "shoal", "meridian", "attic", "coastline", "veil",
+    "thrift", "compass", "canyon", "static", "birdhouse", "gel", "harbor", "fuse", "drift",
+    "meadowlark", "orchid", "atlas", "cove"];
+  var SUFFIX = ["", "", "", "", " v2", " (lost mix)", " '98", " (night mix)", " (intro mix)",
+    " (reprise)", " (dub)", " [tape]", " (dawn edit)", " '01", " (single version)", " (slowed)"];
 
   /* Genres. A genre is a tempo band with a name. The station draws a feel
    * per track, so the radio moves between moods instead of sitting on one
@@ -548,6 +557,9 @@
       this._resumeSeq++;
       if (this.timer) { clearInterval(this.timer); this.timer = null; }
       this.killVoices(0.03);
+      /* The vinyl bed is a looping source, not a remembered voice; it must
+       * be gated here or the hiss keeps playing after Stop. */
+      if (this.vinyl) this.vinyl.gain.setTargetAtTime(0, this.ctx ? this.ctx.currentTime : 0, 0.05);
       this.emit("stop", this.state());
     },
 

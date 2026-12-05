@@ -30,7 +30,7 @@ function param(v) {
     setValueAtTime: function (x, t) { this.value = x; this._s = t; return this; },
     linearRampToValueAtTime: function () { return this; },
     exponentialRampToValueAtTime: function () { return this; },
-    setTargetAtTime: function () { return this; },
+    setTargetAtTime: function (x, t) { this.value = x; this._t = t; return this; },
     cancelScheduledValues: function () { return this; }
   };
 }
@@ -557,9 +557,38 @@ Object.keys(PALETTES).forEach(function (genre) {
   ok(nonRootBeat1 > 0, "beat 1 lands on varied chord tones, not only the root (" + nonRootBeat1 + ")");
 }
 
+/* 11m. Stop silences the vinyl bed, and lofi tracks keep the hiss while playing. */
+install();
+var vW = Chipwave.create({ seed: 1 });
+vW.analyser();
+ok(vW.vinyl && vW.vinyl.gain.value === 0, "vinyl bed starts silent");
+vW.setGenreLock("lofi");
+vW.next();
+vW.play();
+timers.forEach(function (fn) { fn(); });
+ok(vW.vinyl.gain.value > 0, "lofi track raises the vinyl bed while playing");
+vW.stop();
+ok(vW.vinyl.gain.value === 0, "stop() gates the vinyl bed");
+vW.setGenreLock(null);
+vW.next();
+vW.play();
+ok(vW.vinyl.gain.value === 0, "non-lofi tracks keep the bed silent");
+vW.stop();
+
 /* 12. Seeded from strings and numbers alike. */
 ok(Chipwave.create({ seed: 42 }).state().seed === 42, "numeric seed passes through");
 ok(Chipwave.create({ seed: "abc" }).state().seed > 0, "string seed hashes");
+{
+  var nameSet = {}, nameCollisions = 0;
+  for (var ns = 0; ns < 300; ns++) {
+    var nW = Chipwave.create({ seed: ns });
+    var nm = nW.name;
+    if (nameSet[nm]) nameCollisions++;
+    nameSet[nm] = true;
+    nW.dispose();
+  }
+  ok(nameCollisions < 6, "track names stay varied across seeds (" + nameCollisions + " collisions in 300)");
+}
 ok(Chipwave.create({ seed: "abc" }).state().seed === Chipwave.create({ seed: "abc" }).state().seed, "string seed is stable");
 
 /* 13. A full sweep of every seed shape, for robustness only. */
