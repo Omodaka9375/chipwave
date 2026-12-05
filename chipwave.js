@@ -745,7 +745,7 @@
         (8 + this.song.arrangement.length * 8 * this.radioLoops);
       /* Vinyl bed rides only on lo-fi tracks. */
       if (this.ctx && this.vinyl) {
-        this.vinyl.gain.setTargetAtTime(this.song.lofi ? 0.02 : 0, this.ctx.currentTime, 0.3);
+        this.vinyl.gain.setTargetAtTime(this.song.lofi ? 0.009 : 0, this.ctx.currentTime, 0.3);
       }
       /* New track fades back in from the crossfade floor. */
       if (this.ctx && this.bus) this.bus.gain.setTargetAtTime(1, this.ctx.currentTime, 0.1);
@@ -982,7 +982,7 @@
       vn.loop = true;
       var vlp = ac.createBiquadFilter();
       vlp.type = "lowpass";
-      vlp.frequency.value = 3000;
+      vlp.frequency.value = 2000;
       vn.connect(vlp);
       vlp.connect(vinyl);
       vinyl.connect(bus);
