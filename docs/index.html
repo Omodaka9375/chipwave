@@ -295,6 +295,16 @@
     renderPl();
   }
 
+  /* keep the yellow "now" outline in sync as the station moves on */
+  function markPlNow() {
+    var cur = w.state().seed;
+    var lis = $("plList").children;
+    for (var i = 0; i < lis.length; i++) {
+      var on = w.playing && pl[i] && pl[i].seed === cur;
+      lis[i].classList.toggle("now", !!on);
+    }
+  }
+
   function renderPl() {
     var ul = $("plList");
     ul.innerHTML = "";
@@ -489,7 +499,10 @@
   paint();
   syncVol();
   w.on("play", paint); w.on("stop", paint); w.on("track", paint); w.on("rate", paint);
-  setInterval(function () { if (w.playing) { paint(); drawGrid(); } }, 60);
+  setInterval(function () {
+    markPlNow();
+    if (w.playing) { paint(); drawGrid(); }
+  }, 60);
 
   /* ---------------- pattern grid: 4 channels x 16 steps ---------------- */
   var ROWS = ["drums", "bass", "arp", "lead"];
