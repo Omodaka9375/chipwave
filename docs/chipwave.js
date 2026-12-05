@@ -82,11 +82,41 @@
     roll: [[0, 3, 6, 8, 11, 14], [0, 2, 6, 8, 11, 14], [0, 4, 7, 8, 11, 15]]
   };
 
-  /* Lead rhythms, in sixteenth note positions. */
+  /* Lead rhythms, in sixteenth note positions. Mix of on-beat, syncopated,
+   * and pickup figures so different tracks do not all share the same cadence. */
   var LEAD_RHYTHMS = {
-    sparse: [[0, 8], [0, 4, 12], [0, 10], [0, 6, 12]],
-    full: [[0, 4, 7, 8, 12, 14], [0, 2, 6, 8, 10, 12], [0, 3, 6, 10, 12, 14], [0, 4, 8, 11, 12, 14]],
-    fast: [[0, 2, 4, 6, 8, 10, 12, 14], [0, 3, 4, 6, 10, 11, 14], [0, 2, 3, 6, 8, 12, 14], [0, 4, 6, 8, 10, 12]]
+    sparse: [
+      [0, 8], [0, 4, 12], [0, 10], [0, 6, 12],
+      [2, 8, 14], [0, 6, 10], [4, 10, 14], [0, 3, 8]
+    ],
+    full: [
+      [0, 4, 7, 8, 12, 14], [0, 2, 6, 8, 10, 12], [0, 3, 6, 10, 12, 14], [0, 4, 8, 11, 12, 14],
+      [2, 4, 8, 10, 14], [0, 3, 6, 8, 11], [0, 6, 8, 12, 15], [2, 6, 10, 12, 14],
+      [0, 2, 5, 8, 12], [0, 4, 6, 11, 14]
+    ],
+    fast: [
+      [0, 2, 4, 6, 8, 10, 12, 14], [0, 3, 4, 6, 10, 11, 14], [0, 2, 3, 6, 8, 12, 14], [0, 4, 6, 8, 10, 12],
+      [0, 2, 5, 6, 8, 10, 13, 14], [2, 3, 6, 8, 10, 11, 14, 15], [0, 2, 4, 7, 8, 10, 12, 15]
+    ]
+  };
+
+  /* Per-track lead instruments: waveform, envelope shape, filter feel,
+   * articulation and octave bias. Keeps each track's lead distinct. */
+  var LEAD_VOICES = {
+    square: { wave: "w50", alt: "w25", at: 0.006, dec: 0.12, sus: 0.48, rel: 0.025, cut: 1.0,  q: 0.35, gate: 0.92, vib: 10, slide: 0.30, oct: 0,   gain: 1.00 },
+    pluck:  { wave: "w25", alt: "w12", at: 0.003, dec: 0.07, sus: 0.14, rel: 0.020, cut: 0.92, q: 0.70, gate: 0.62, vib: 0,  slide: 0.12, oct: 0,   gain: 1.12 },
+    saw:    { wave: "saw", alt: "w25", at: 0.008, dec: 0.14, sus: 0.56, rel: 0.030, cut: 0.76, q: 0.65, gate: 0.95, vib: 12, slide: 0.42, oct: 0,   gain: 0.95 },
+    flute:  { wave: "tri", alt: "tri", at: 0.024, dec: 0.16, sus: 0.72, rel: 0.060, cut: 0.62, q: 0.25, gate: 0.98, vib: 15, slide: 0.48, oct: 0,   gain: 1.25 },
+    bell:   { wave: "bell", alt: "w25", at: 0.002, dec: 0.18, sus: 0.08, rel: 0.080, cut: 0.88, q: 0.45, gate: 0.85, vib: 0,  slide: 0.05, oct: 0,   gain: 1.08 },
+    brass:  { wave: "w25", alt: "saw", at: 0.022, dec: 0.14, sus: 0.66, rel: 0.035, cut: 0.82, q: 0.80, gate: 0.94, vib: 8,  slide: 0.22, oct: -12, gain: 0.98 }
+  };
+  var GENRE_LEADS = {
+    lofi:   [["flute", 4], ["bell", 3], ["pluck", 2], ["square", 1]],
+    drift:  [["flute", 3], ["bell", 3], ["pluck", 2], ["saw", 1], ["square", 1]],
+    chill:  [["pluck", 3], ["flute", 3], ["bell", 2], ["square", 2], ["brass", 1]],
+    groove: [["square", 3], ["pluck", 3], ["brass", 3], ["saw", 2], ["bell", 1]],
+    turbo:  [["saw", 4], ["square", 3], ["pluck", 2], ["brass", 2]],
+    frenzy: [["saw", 4], ["square", 3], ["pluck", 3], ["brass", 1]]
   };
 
   /* Sections. A track walks these. Each entry says what plays, how open the
@@ -270,6 +300,24 @@
     return byAc[duty] = ac.createPeriodicWave(real, imag);
   }
 
+  function namedWave(ac, kind) {
+    var byAc = waveCache.get(ac);
+    if (!byAc) waveCache.set(ac, byAc = {});
+    if (byAc[kind]) return byAc[kind];
+    var n = 18, real = new Float32Array(n + 1), imag = new Float32Array(n + 1), k;
+    if (kind === "saw") {
+      for (k = 1; k <= n; k++) imag[k] = (k % 2 ? 1 : -1) * (1 / (k * Math.PI));
+    } else if (kind === "tri") {
+      /* Warm triangle with a gentle 2nd harmonic so it reads clearly in a mix. */
+      for (k = 1; k <= n; k += 2) imag[k] = (((k - 1) / 2) % 2 ? -1 : 1) / (k * k);
+      imag[2] = 0.14;
+    } else if (kind === "bell") {
+      /* Glassy chip bell / organ: fundamental + 2nd, 3rd, 5th, 7th overtones. */
+      imag[1] = 1.0; imag[2] = 0.36; imag[3] = 0.24; imag[5] = 0.14; imag[7] = 0.08;
+    }
+    return byAc[kind] = ac.createPeriodicWave(real, imag);
+  }
+
   var noiseCache = new WeakMap();
 
   function noiseBuffer(ac) {
@@ -367,6 +415,9 @@
       callRsp: chance(rng, 0.5),
       /* Detuned unison: the lead doubled a few cents apart, chip chorus. */
       unison: chance(rng, 0.4),
+      /* Per-track lead synth patch and stereo motion. */
+      leadVoice: GENRE_LEADS[o.genre] ? pickWeighted(rng, GENRE_LEADS[o.genre]) : "square",
+      leadPan: pick(rng, ["center", "pingpong", "drift"]),
       /* A short motif the lead keeps returning to: the hook. */
       motif: null
     };
@@ -389,21 +440,24 @@
    * drawn from the melody stream so the hook is a seed property. The lead
    * develops this every phrase instead of re-randomizing. */
   function buildMotif(mrng, deg) {
-    var len = 5 + Math.floor(mrng() * 2);          // 5-6 notes
+    var len = 4 + Math.floor(mrng() * 4);          // 4-7 notes
     var degs = [], cur = deg;
     for (var i = 0; i < len; i++) {
       if (i === 0) {
-        cur = deg + 7 * Math.floor(mrng() * 2);    // start on root or fifth
+        cur = deg + pick(mrng, [0, 2, 4, 7]);      // start on root, third, fifth or octave
       } else {
-        var step = [-2, -1, -1, 1, 1, 2, 3][Math.floor(mrng() * 7)];
+        var step = [-3, -2, -1, -1, 0, 1, 1, 2, 3][Math.floor(mrng() * 9)];
         cur += step;
       }
       degs.push(cur);
     }
-    /* The motif owns its rhythm too: a fixed pick from the full-lead
-     * shapes, so every development lands on the same grid. */
-    var rh = pick(mrng, LEAD_RHYTHMS.full);
-    return { deg: degs, rh: rh };
+    /* Each section density owns its own picked rhythm shape from the motif stream. */
+    return {
+      deg: degs,
+      rh: pick(mrng, LEAD_RHYTHMS.full),
+      rhSparse: pick(mrng, LEAD_RHYTHMS.sparse),
+      rhFast: pick(mrng, LEAD_RHYTHMS.fast)
+    };
   }
 
   function trackName(seed, n) {
@@ -445,9 +499,8 @@
     if (spread > 12) score -= 2;          // wider than an octave
     if (spread < 2) score -= 2;           // a drone is not a hook
     var start = ((deg[0] % scale.length) + scale.length) % scale.length;
-    if (start === 0 || start === 4) score += 2;   // root or fifth start
-    if (deg[deg.length - 1] === deg[0]) score += 2;  // ends where it began
-    if (motif.rh[0] !== 0) score -= 1;    // the hook wants the downbeat
+    if (start === 0 || start === 2 || start === 4) score += 1;  // chord-tone start
+    if (deg[deg.length - 1] === deg[0]) score += 0.5;           // gentle return bonus
     return score;
   }
 
@@ -826,6 +879,9 @@
       this.w25 = pulseWave(ac, 0.25);
       this.w50 = pulseWave(ac, 0.5);
       this.w12 = pulseWave(ac, 0.125);
+      this.saw = namedWave(ac, "saw");
+      this.tri = namedWave(ac, "tri");
+      this.bell = namedWave(ac, "bell");
 
       /* Dedicated lead tone path. Per-note pitch-dependent low-pass keeps
        * high pulse harmonics smooth without dulling the arp or drums. */
@@ -971,9 +1027,12 @@
         var rest = s.callRsp && (phraseBar % 2 === 1);
         var prevNote = 0;
         var motif = s.motif;   // applyTake always installs one
-        /* The hook owns its rhythm. Sparse sections thin it; rest bars cut
-         * it to the first half (the call), the arp answers in the gap. */
-        var rh = motif.rh.slice(0, cfg.lead === "sparse" ? Math.ceil(motif.rh.length * 0.6) : motif.rh.length);
+        var lv = LEAD_VOICES[s.leadVoice] || LEAD_VOICES.square;
+        /* Section-specific rhythm: sparse, full and fast now play distinct
+         * rhythmic figures instead of slicing the same pattern. */
+        var baseRh = cfg.lead === "sparse" ? motif.rhSparse :
+          (cfg.lead === "fast" ? motif.rhFast : motif.rh);
+        var rh = baseRh.slice();
         if (rest) rh = rh.slice(0, Math.max(2, Math.ceil(rh.length / 2)));
         /* Motif development: every phrase picks a treatment of the hook.
          * plain, inverted, colour-tone lean, or single-note mutation. */
@@ -982,37 +1041,49 @@
         /* Question and answer: the hook rises in the first half of the
          * phrase and settles in the second, so 8 bars breathe. */
         var arc = phraseBar < 4 ? 1 : -1;
-        /* NES duty flip: the whole phrase switches timbre, quieter phrases
-         * sit on the thin 12.5% pulse, busy ones on 50%. */
-        var phraseWave = dev === 3 || rest ? "w12" : (dev === 2 ? "w25" : "w50");
+        /* Each track keeps its own lead patch; contrasting phrases flip to its
+         * alternate timbre instead of cycling every track through the same pulse. */
+        var phraseWave = (dev === 2 || rest) ? lv.alt : lv.wave;
+        var chordDegs = s.seventh ? [0, 2, 4, 6] : [0, 2, 4];
         for (i = 0; i < rh.length; i++) {
           var mIdx = i % mLen;
           var md = mDeg[mIdx];
-          if (dev === 1) md = deg * 2 - md;                    // invert around chord root
+          if (dev === 1) md = mDeg[0] * 2 - md;                // invert around motif anchor
           else if (dev === 2) md = md + (i % 2 ? 1 : -1);      // colour tone lean
           else if (dev === 3 && i === mIdx) md += arc;         // mutation leans with the arc
           var degAbs = deg + md - mDeg[0];                     // transpose onto chord
           if (dev === 0) degAbs = deg + md;
-          /* Chord-tone landing: strong steps sit on the triad, weak steps
-           * pass through, so the line locks to the harmony. */
-          if (rh[i] % 4 === 0) degAbs = deg + (mIdx === 0 ? 0 : (mDeg[mIdx] - mDeg[0]) % 3);
-          if (arc < 0 && i === rh.length - 1) degAbs = deg;    // answer settles on the root
-          var note = foldRegister(72 + s.root + cfg.oct + scaleNote(s.scale, degAbs), 62, 91);
-          var steps = (i + 1 < rh.length ? Math.min(rh[i + 1] - rh[i], 6) : 4) * 0.95;
+          /* Soft chord-tone landing: beat 1 / 3 snap to the nearest chord tone
+           * (root, 3rd, 5th, 7th) instead of collapsing every bar onto the root. */
+          if (rh[i] % 8 === 0) {
+            var rel = degAbs - deg;
+            var best = chordDegs[0], bestDist = 99, octShift = Math.floor(rel / s.scale.length) * s.scale.length;
+            for (var c = 0; c < chordDegs.length; c++) {
+              var cand = octShift + chordDegs[c];
+              var dist = Math.abs(rel - cand);
+              if (dist < bestDist) { bestDist = dist; best = cand; }
+            }
+            degAbs = deg + best;
+          }
+          if (arc < 0 && phraseBar === 7 && i === rh.length - 1) degAbs = deg;  // cadence at phrase end
+          var note = foldRegister(72 + s.root + cfg.oct + lv.oct + scaleNote(s.scale, degAbs), 60, 91);
+          var rawSteps = (i + 1 < rh.length ? Math.min(rh[i + 1] - rh[i], 6) : 4);
+          var steps = Math.max(0.5, rawSteps * lv.gate);
+          var notePan = s.leadPan === "center" ? 0 :
+            (s.leadPan === "drift" ? Math.sin((bar * 4 + i) * 0.7) * 0.35 : (i % 2 ? 0.35 : -0.35));
           plan.lead.push({
             pos: rh[i],
             n: note,
             steps: steps,
-            gain: (0.9 + rng() * 0.35) * cfg.lgain * (arc < 0 ? 0.92 : 1),
+            gain: (0.9 + rng() * 0.35) * cfg.lgain * lv.gain * (arc < 0 ? 0.92 : 1),
             /* Keep the thin 12.5% pulse in low phrases and quiet echoes,
              * but soften it when the primary melody climbs high. */
             wave: phraseWave === "w12" && note >= 84 ? "w25" : phraseWave,
-            twin: s.unison && cfg.twin,
-            pan: (i % 2 ? 0.35 : -0.35),
-            /* Keygen tricks: portamento from the last note, and a shallow
-             * vibrato on held notes (real songs keep it narrow). */
-            slideFrom: (prevNote && chance(rng, 0.3)) ? prevNote : 0,
-            vib: steps >= 3
+            twin: s.unison && cfg.twin && s.leadVoice !== "flute" && s.leadVoice !== "bell",
+            pan: notePan,
+            /* Articulation follows the lead patch (slide probability + vibrato depth). */
+            slideFrom: (prevNote && lv.slide > 0 && chance(rng, lv.slide)) ? prevNote : 0,
+            vib: lv.vib > 0 && steps >= 2.5 ? lv.vib : 0
           });
           prevNote = note;
         }
@@ -1145,10 +1216,12 @@
 
     /* --- voices ---------------------------------------------------------- */
 
-    /* Chip voice shape: hard attack, decay to a sustain, then a hard gate. */
-    envelope: function (g, t, dur, peak) {
-      var at = 0.006, dec = Math.min(0.12, dur * 0.5), rel = 0.02;
-      var sus = Math.max(peak * 0.45, 0.0001);
+    /* Voice envelope. Optional shape {at, dec, sus, rel} varies attack/pluck/pad. */
+    envelope: function (g, t, dur, peak, shape) {
+      var at = shape ? shape.at : 0.006;
+      var dec = Math.min(shape ? shape.dec : 0.12, Math.max(0.02, dur * 0.6));
+      var rel = shape ? shape.rel : 0.02;
+      var sus = Math.max(peak * (shape ? shape.sus : 0.45), 0.0001);
       var hold = t + Math.max(at + dec, dur - rel);
       var p = g.gain;
       p.setValueAtTime(0.0001, t);
@@ -1178,23 +1251,25 @@
       } else {
         osc.frequency.setValueAtTime(freq(n.n), t);
       }
-      /* Shallow vibrato on held notes: alternating detune, 10 cents deep. */
+      /* Shallow vibrato on held notes, depth set by the lead patch. */
       if (n.vib && !n.cents) {
+        var vDepth = typeof n.vib === "number" ? n.vib : 10;
         for (var k = 0; 0.09 * k < dur - 0.1; k++) {
-          osc.detune.setValueAtTime((k % 2 ? -10 : 10), t + 0.06 + 0.09 * k);
+          osc.detune.setValueAtTime((k % 2 ? -vDepth : vDepth), t + 0.06 + 0.09 * k);
         }
       }
+      var lv = isLead ? (LEAD_VOICES[this.song.leadVoice] || LEAD_VOICES.square) : null;
       var g = ac.createGain();
-      var end = this.envelope(g, t, n.steps * sd, peak * (isLead ? highLeadGain(n.n) : 1));
+      var end = this.envelope(g, t, n.steps * sd, peak * (isLead ? highLeadGain(n.n) : 1), lv);
       osc.connect(g);
       var tail = g;
       if (isLead) {
         /* Per-note filtering avoids one high note changing the cutoff of a
-         * simultaneous low lead or echo. */
+         * simultaneous low lead or echo. Patch scales brightness and resonance. */
         var tone = ac.createBiquadFilter();
         tone.type = "lowpass";
-        tone.frequency.setValueAtTime(highLeadCutoff(n.n), t);
-        tone.Q.value = 0.35;
+        tone.frequency.setValueAtTime(highLeadCutoff(n.n) * lv.cut, t);
+        tone.Q.value = lv.q;
         g.connect(tone);
         tail = tone;
       }

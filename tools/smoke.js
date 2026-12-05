@@ -215,10 +215,13 @@ ok(c.join("|") !== a.join("|"), "a different seed writes different music");
 /* 5b. The motif is a seed property and the lead keeps returning to it. */
 var wm = Chipwave.create({ seed: "hookcheck" });
 var md = wm.song.motif.deg;
-ok(Array.isArray(md) && md.length >= 5 && md.length <= 6,
-  "motif is 5-6 notes (" + md.length + ")");
+ok(Array.isArray(md) && md.length >= 4 && md.length <= 7,
+  "motif is 4-7 notes (" + md.length + ")");
 ok(Array.isArray(wm.song.motif.rh) && wm.song.motif.rh.length >= 4,
   "motif owns its rhythm (" + wm.song.motif.rh.length + " hits)");
+ok(Array.isArray(wm.song.motif.rhSparse) && Array.isArray(wm.song.motif.rhFast) &&
+  wm.song.motif.rhSparse.length >= 2 && wm.song.motif.rhFast.length >= 4,
+  "motif carries sparse and fast rhythms too");
 var wm2 = Chipwave.create({ seed: "hookcheck" });
 ok(JSON.stringify(wm2.song.motif) === JSON.stringify(wm.song.motif), "same seed, same motif");
 ok(JSON.stringify(Chipwave.create({ seed: "other" }).song.motif) !== JSON.stringify(wm.song.motif),
@@ -466,7 +469,8 @@ function toneAt(midi, lead) {
            filters: created.length, peak: tonePeaks[tonePeaks.length - 1] };
 }
 var lowTone = toneAt(72, true), highTone = toneAt(108, true), arpTone = toneAt(108, false);
-ok(lowTone.cutoff === 9000 && highTone.cutoff === 4000, "lead cutoff follows pitch: " + lowTone.cutoff + " -> " + highTone.cutoff);
+ok(lowTone.cutoff > 0 && Math.abs(highTone.cutoff / lowTone.cutoff - 4000 / 9000) < 0.000001,
+  "lead cutoff follows pitch (scaled by patch): " + lowTone.cutoff + " -> " + highTone.cutoff);
 ok(Math.abs(highTone.peak / lowTone.peak - 0.55) < 0.000001, "MIDI 108 lead gain is tapered to 55 percent");
 ok(arpTone.filters === 0 && arpTone.peak === lowTone.peak, "arp voices keep their filter and gain");
 ok(toneW.leadBus !== undefined, "dedicated lead bus exists");
@@ -523,6 +527,35 @@ Object.keys(PALETTES).forEach(function (genre) {
   }
   ok(paletteValid, genre + " uses its weighted scale palette");
 });
+
+/* 11l. Lead variety: multiple synth patches, section rhythms, and non-root starts. */
+{
+  var voicesSeen = {}, rhythmsSeen = {}, wavesResolved = true, nonRootBeat1 = 0;
+  for (var lvSeed = 1; lvSeed <= 120; lvSeed++) {
+    var lvW = Chipwave.create({ seed: lvSeed });
+    lvW.analyser();
+    voicesSeen[lvW.song.leadVoice] = (voicesSeen[lvW.song.leadVoice] || 0) + 1;
+    rhythmsSeen[lvW.song.motif.rh.join(",")] = true;
+    rhythmsSeen[lvW.song.motif.rhSparse.join(",")] = true;
+    rhythmsSeen[lvW.song.motif.rhFast.join(",")] = true;
+    for (var lb = 0; lb < 16; lb++) {
+      lvW.writeBar(lb);
+      for (var li = 0; li < lvW.plan.lead.length; li++) {
+        var ln = lvW.plan.lead[li];
+        if (!lvW[ln.wave]) wavesResolved = false;
+        if (ln.pos === 0 && ln.twin !== undefined) {
+          var pc = (ln.n - lvW.song.root) % 12;
+          if (pc !== 0) nonRootBeat1++;
+        }
+      }
+    }
+    lvW.dispose();
+  }
+  ok(Object.keys(voicesSeen).length === 6, "all 6 lead patches appear across seeds: " + Object.keys(voicesSeen).join(","));
+  ok(Object.keys(rhythmsSeen).length >= 12, "leads use varied section rhythms: " + Object.keys(rhythmsSeen).length);
+  ok(wavesResolved, "every planned lead wave exists on the audio context");
+  ok(nonRootBeat1 > 0, "beat 1 lands on varied chord tones, not only the root (" + nonRootBeat1 + ")");
+}
 
 /* 12. Seeded from strings and numbers alike. */
 ok(Chipwave.create({ seed: 42 }).state().seed === 42, "numeric seed passes through");
