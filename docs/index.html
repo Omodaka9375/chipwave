@@ -173,7 +173,9 @@
   .pl li .x:hover { color: var(--mag); }
   .pl .empty { color: var(--dim); font-size: 11px; padding: 6px 0; }
 
-  .keys { padding: 10px 2px; color: var(--dim); font-size: 11px; }
+  .keys { padding: 8px 2px 4px; color: var(--dim); font-size: 11px;
+          border-top: 1px solid var(--line); margin-top: 8px; }
+  .keys.pl-keys { padding: 6px 2px 2px; margin-top: 6px; text-align: right; }
   .foot { display: flex; align-items: center; justify-content: center; gap: 8px;
           padding: 14px 0 20px; color: var(--dim); font-size: 11px; }
   .foot a { color: var(--dim); display: inline-flex; align-items: center; gap: 6px;
@@ -237,6 +239,16 @@
         <button class="thumb" id="btnDislike" aria-label="dislike this track" title="dislike: never plays it again (-)">&#128078;</button>
       </span>
     </div>
+
+    <div class="keys">
+      <span><kbd>space</kbd> play</span>
+      <span><kbd>n</kbd> next</span>
+      <span><kbd>r</kbd> random</span>
+      <span><kbd>s</kbd> save</span>
+      <span><kbd>h</kbd> share</span>
+      <span><kbd>+</kbd>/<kbd>-</kbd> rate</span>
+      <span><kbd>[</kbd>/<kbd>]</kbd> volume</span>
+    </div>
   </div>
 
   </div>
@@ -254,19 +266,13 @@
         </div>
         <ul id="plList"></ul>
         <div class="empty" id="plEmpty">nothing saved yet.<br>press SAVE while a track plays.</div>
+        <div class="keys pl-keys">
+          <span><kbd>a</kbd> play all</span>
+        </div>
       </div>
     </div>
   </div>
 
- </div>
-
- <div class="keys">
-        <span><kbd>space</kbd> play</span>
-        <span><kbd>r</kbd> random</span>
-        <span><kbd>s</kbd> save</span>
-        <span><kbd>h</kbd> share</span>
-        <span><kbd>a</kbd> play all</span>
-   <span><kbd>+</kbd><kbd>-</kbd> rate</span>
  </div>
  <div class="foot">
    <a href="https://github.com/Omodaka9375/chipwave" target="_blank" rel="noopener">
