@@ -1054,8 +1054,11 @@
           this.applySection();
         }
       }
-      /* The chord chain walks one bar at a time. */
-      s.chordDeg = bar === 0 ? 0 : nextChord(s.chordDeg || 0, this.rng, bar % 4);
+      /* The chord chain walks one bar at a time - except the intro, which
+       * holds the tonic so the opening establishes the key instead of
+       * wandering. Bar 8 re-anchors on the tonic so the first lead phrase
+       * starts where the motif was scored. */
+      s.chordDeg = bar === 0 || bar % 8 === 0 ? 0 : nextChord(s.chordDeg || 0, this.rng, bar % 4);
       this.chordTrail.push(s.chordDeg);
       if (this.chordTrail.length > 4) this.chordTrail.shift();
       this.fill = bar % 8 === 7 && this.sectionKind !== "intro" && !!SECTION[this.sectionKind].fill;

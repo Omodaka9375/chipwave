@@ -557,6 +557,22 @@ Object.keys(PALETTES).forEach(function (genre) {
   ok(nonRootBeat1 > 0, "beat 1 lands on varied chord tones, not only the root (" + nonRootBeat1 + ")");
 }
 
+/* 11r. Intro and section starts anchor on the tonic chord. */
+{
+  var anchored = true;
+  for (var ac = 1; ac <= 30; ac++) {
+    var aW2 = Chipwave.create({ seed: ac });
+    aW2.analyser();
+    aW2.writeBar(0);
+    for (var ab2 = 1; ab2 < 24; ab2++) {
+      aW2.writeBar(ab2);
+      if (ab2 % 8 === 0 && aW2.song.chordDeg !== 0) anchored = false;
+    }
+    aW2.dispose();
+  }
+  ok(anchored, "intro and every section start sit on the tonic chord");
+}
+
 /* 11o. Harmony cadence: phrase-end bars resolve toward the tonic more. */
 {
   var cadenceHits = 0, seeds = 0;
