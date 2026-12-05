@@ -213,6 +213,7 @@
       <button class="primary" id="btnPlay">PLAY</button>
       <button id="btnRandom" title="a brand new song nobody has heard">RANDOM</button>
       <button id="btnSave" title="keep this track in your playlist">SAVE</button>
+      <button id="btnShare" title="copy a link that opens the radio on this exact song">SHARE</button>
       <div class="vol">
         VOL
         <input type="range" id="vol" min="0" max="100" value="75" aria-label="volume">
@@ -249,6 +250,7 @@
         <span><kbd>space</kbd> play</span>
         <span><kbd>r</kbd> random</span>
         <span><kbd>s</kbd> save</span>
+        <span><kbd>h</kbd> share</span>
         <span><kbd>a</kbd> play all</span>
    <span><kbd>+</kbd><kbd>-</kbd> rate</span>
  </div>
@@ -261,6 +263,10 @@
   var w = Chipwave.create();
   var $ = function (id) { return document.getElementById(id); };
   var bootTime = Date.now();
+
+  /* ---------------- shared link boot: #<seed> tunes the radio ---------------- */
+  var hashSeed = (location.hash.match(/^#(\d+)\b$/) || [])[1];
+  if (hashSeed) w.setSeed(Number(hashSeed));
 
   /* ---------------- playlist (localStorage) ---------------- */
   var PL_KEY = "chipwave.playlist";
@@ -354,6 +360,31 @@
     b.textContent = "SAVED";
     setTimeout(function () { b.classList.remove("saved"); b.textContent = "SAVE"; }, 900);
   });
+  $("btnShare").addEventListener("click", function () {
+    var s = w.state();
+    var url = location.origin + location.pathname + "#" + s.seed;
+    function done(ok) {
+      var b = $("btnShare");
+      b.classList.toggle("saved", ok);
+      b.textContent = ok ? "COPIED" : "NO CLIP";
+      setTimeout(function () { b.classList.remove("saved"); b.textContent = "SHARE"; }, 900);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function () { done(true); }, function () { fallback(); });
+    } else fallback();
+    function fallback() {
+      var ta = document.createElement("textarea");
+      ta.value = url;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand("copy"); } catch (e) { }
+      document.body.removeChild(ta);
+      done(ok);
+    }
+  });
   $("btnClear").addEventListener("click", function () {
     pl = []; playingAll = false;
     $("btnPlayAll").classList.remove("saved");
@@ -375,6 +406,7 @@
     else if (e.key === "n") w.next();
     else if (e.key === "r") w.random();
     else if (e.key === "s") $("btnSave").click();
+    else if (e.key === "h") $("btnShare").click();
     else if (e.key === "a") $("btnPlayAll").click();
     else if (e.key === "[") { w.down(); syncVol(); }
     else if (e.key === "]") { w.up(); syncVol(); }
