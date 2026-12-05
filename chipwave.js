@@ -296,6 +296,44 @@
     return out;
   }
 
+  /* Voice leading: from the raw chord tones, try every inversion across the
+   * band and keep the voicing whose total movement from the previous chord
+   * is minimal (plus a small drift-home pull). This is what stops pads and
+   * arps jumping an octave every bar. prev may be null. */
+  function voiceLead(tones, prev, lo, hi) {
+    var best = null, bestCost = 1 / 0;
+    for (var inv = 0; inv < tones.length; inv++) {
+      var v = [], k = tones[inv];
+      for (var j = 0; j < tones.length; j++) {
+        var n = tones[(inv + j) % tones.length];
+        while (n < k) n += 12;
+        while (j > 0 && n < v[v.length - 1]) n += 12;   // keep ascending
+        v.push(n);
+      }
+      /* Mirror into the band so pads stay in register. The top-down pass can
+       * push the bottom voice below lo again, so alternate passes until it
+       * fits (bounded: the span is well under an octave). */
+      for (var guard2 = 0; guard2 < 4 && (v[0] < lo || v[v.length - 1] > hi); guard2++) {
+        if (v[v.length - 1] > hi) { for (var m2 = 0; m2 < v.length; m2++) v[m2] -= 12; }
+        else { for (var m = 0; m < v.length; m++) v[m] += 12; }
+      }
+      /* A seventh voicing can span more than the band; fold every voice into
+       * range by octaves and re-sort, so all candidates are in-register. */
+      for (var f2 = 0; f2 < v.length; f2++) {
+        while (v[f2] > hi) v[f2] -= 12;
+        while (v[f2] < lo) v[f2] += 12;
+      }
+      v.sort(function (a, b) { return a - b; });
+      var cost = 0;
+      if (prev) {
+        for (var p = 0; p < v.length && p < prev.length; p++) cost += Math.abs(v[p] - prev[p]);
+      }
+      cost += Math.abs(v[0] - (lo + 2)) * 0.15;          // gentle drift-home pull
+      if (cost < bestCost) { bestCost = cost; best = v.slice(); }
+    }
+    return best;
+  }
+
   function roman(n) {
     return ["i", "ii", "iii", "iv", "v", "vi", "vii"][((n % 7) + 7) % 7];
   }
@@ -443,14 +481,23 @@
     };
   }
 
-  /* One step of the chord Markov chain. Weighted pick from the from-row. */
-  function nextChord(from, rng) {
+  /* One step of the chord Markov chain. Weighted pick from the from-row.
+   * cadence (0..3 = position inside the 4-bar phrase) triples the pull of
+   * dominant-function chords (v, vii) at the phrase end, so progressions
+   * resolve on the downbeat instead of wandering forever. */
+  function nextChord(from, rng, cadence) {
     var moves = CHORD_MOVES[from % CHORD_MOVES.length];
-    var total = 0, k;
-    for (k = 0; k < moves.length; k++) total += moves[k][1];
+    var w = [], total = 0, k;
+    var boost = cadence === 3 ? 3 : (cadence === 2 ? 1.6 : 1);
+    for (k = 0; k < moves.length; k++) {
+      var to = moves[k][0], weight = moves[k][1];
+      if (boost > 1 && (to === 4 || to === 6)) weight *= boost;
+      w.push(weight);
+      total += weight;
+    }
     var r = rng() * total;
     for (k = 0; k < moves.length; k++) {
-      r -= moves[k][1];
+      r -= w[k];
       if (r < 0) return moves[k][0];
     }
     return moves[0][0];
@@ -665,7 +712,7 @@
       this.song.motif = win.motif;
       this.motifPos = 0;
       this.chordTrail = [0];
-      this.song.chordDeg = 0;
+      this.lastPad = null;
       this.trackBars = 0;
       /* A track plays in full: intro plus its arrangement, n loops. A fixed
        * radioBars option overrides the natural length. */
@@ -856,11 +903,18 @@
         hp.connect(ana);
       }
 
+      /* Sidechain pump: everything except the lead and the kick ride this
+       * gain, ducked on every kick. Fast attack, curved release; the classic
+       * pump without a compressor. Created before lp so wiring below is valid. */
+      var duck = this.duck = ac.createGain();
+      duck.gain.value = 1;
+      duck.connect(bus);
+
       var lp = this.lp = ac.createBiquadFilter();
       lp.type = "lowpass";
       lp.frequency.value = 11000;
       lp.Q.value = 0.4;
-      lp.connect(bus);
+      lp.connect(duck);
 
       var wet = this.wet = ac.createGain();
       wet.gain.value = 0.12;
@@ -883,7 +937,7 @@
       bassLp.type = "lowpass";
       bassLp.frequency.value = 780;
       bassLp.connect(bassBus);
-      bassBus.connect(bus);
+      bassBus.connect(duck);      // bass ducks under the kick: the classic pump
 
       /* Vinyl bed for lo-fi tracks: filtered noise at a whisper, always on,
        * gain follows the genre. */
@@ -1001,7 +1055,7 @@
         }
       }
       /* The chord chain walks one bar at a time. */
-      s.chordDeg = bar === 0 ? 0 : nextChord(s.chordDeg || 0, this.rng);
+      s.chordDeg = bar === 0 ? 0 : nextChord(s.chordDeg || 0, this.rng, bar % 4);
       this.chordTrail.push(s.chordDeg);
       if (this.chordTrail.length > 4) this.chordTrail.shift();
       this.fill = bar % 8 === 7 && this.sectionKind !== "intro" && !!SECTION[this.sectionKind].fill;
@@ -1165,16 +1219,16 @@
         });
       }
 
-      /* Pad: a soft sustained chord under the section, half a bar long per
-       * bar. Only in sections that ask for it and tracks that own one. */
+      /* Pad: a soft sustained chord under the section, one bar long.
+       * Voice-led: each bar keeps the inversion that moves least from the
+       * last one, so the pad glides instead of jumping octaves. */
       if (cfg.pad && s.pad) {
+        var padRaw = tones.map(function (t) { return 60 + s.root + t; });
+        var padVoiced = voiceLead(padRaw, this.lastPad, 60, 74);
+        this.lastPad = padVoiced;
         plan.pad.push({
           pos: 0,
-          tones: [
-            60 + s.root + tones[0],
-            60 + s.root + tones[1],
-            72 + s.root + tones[2]
-          ],
+          tones: padVoiced,
           steps: STEPS,
           gain: s.padGain
         });
@@ -1408,6 +1462,15 @@
         o.start(t);
         o.stop(t + 0.14);
         this.remember(o, t + 0.14);
+        /* Sidechain: dip the bus on this kick, release by the next. Anchored
+         * at now so a value read mid-release cannot step the level. */
+        if (this.duck) {
+          var now = ac.currentTime;
+          this.duck.gain.cancelScheduledValues(now);
+          this.duck.gain.setValueAtTime(this.duck.gain.value, now);
+          this.duck.gain.linearRampToValueAtTime(0.55, t + 0.015);
+          this.duck.gain.setTargetAtTime(1, t + 0.03, 0.09);
+        }
       } else if (d.type === "snare") {
         var s = ac.createBufferSource();
         s.buffer = noiseBuffer(ac);

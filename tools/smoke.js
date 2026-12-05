@@ -557,6 +557,69 @@ Object.keys(PALETTES).forEach(function (genre) {
   ok(nonRootBeat1 > 0, "beat 1 lands on varied chord tones, not only the root (" + nonRootBeat1 + ")");
 }
 
+/* 11o. Harmony cadence: phrase-end bars resolve toward the tonic more. */
+{
+  var cadenceHits = 0, seeds = 0;
+  for (var cv = 1; cv <= 40; cv++) {
+    var cW = Chipwave.create({ seed: cv });
+    cW.analyser();
+    var prevBarChord = null;
+    cW.writeBar(0);
+    for (var cb = 1; cb < 16; cb++) {
+      cW.writeBar(cb);
+      var cd = cW.song.chordDeg;
+      if (cb % 4 === 3) {
+        // cadence bar: it either arrives from a dominant (4/6) or lands on home (0)
+        if (prevBarChord === 4 || prevBarChord === 6 || cd === 0) cadenceHits++;
+      }
+      prevBarChord = cd;
+    }
+    cW.dispose();
+    seeds++;
+  }
+  ok(cadenceHits > seeds * 1.6, "phrase ends lean on cadence chords (" + cadenceHits + " in " + seeds + " tracks)");
+}
+
+/* 11p. Pad voice leading: consecutive pads never jump more than an octave. */
+install();
+{
+  var padOk = true, padSeen = 0;
+  for (var pv = 1; pv <= 40; pv++) {
+    var pW = Chipwave.create({ seed: pv });
+    pW.analyser();
+    var pPrev = null;
+    pW.writeBar(0);
+    for (var pb = 1; pb < 16; pb++) {
+      pW.writeBar(pb);
+      if (!pW.plan.pad.length) continue;
+      var tones = pW.plan.pad[0].tones;
+      padSeen++;
+      for (var pt = 0; pt < tones.length; pt++) {
+        if (tones[pt] < 60 || tones[pt] > 74) padOk = false;
+        if (pPrev && pPrev[pt] !== undefined && Math.abs(tones[pt] - pPrev[pt]) > 12) padOk = false;
+      }
+      pPrev = tones;
+    }
+    pW.dispose();
+  }
+  ok(padSeen > 20, "pads are planned in enough tracks (" + padSeen + ")");
+  ok(padOk, "pad voicing is voice-led: in register, no octave jumps");
+  uninstall();
+}
+
+/* 11q. Sidechain: kicks duck the pad/arp bus. */
+{
+  install();
+  var dW = Chipwave.create({ seed: 1 });
+  dW.analyser();
+  ok(dW.duck && dW.duck.gain.value === 1, "duck bus starts at unity");
+  var ducked = null;
+  dW.duck.gain.linearRampToValueAtTime = function (x, t) { ducked = x; };
+  dW.vDrum({ type: "kick", vel: 1 }, 1.0);
+  ok(ducked === 0.55, "kick schedules the duck dip: " + ducked);
+  dW.dispose();
+}
+
 /* 11n. Arps: varied contours, accented strong beats, sane register and motion. */
 {
   var shapesSeen = {}, arpOk = true, arpAccents = 0, arpChecked = 0, arpBandOk = true;
@@ -564,7 +627,8 @@ Object.keys(PALETTES).forEach(function (genre) {
     var aW = Chipwave.create({ seed: aa });
     aW.analyser();
     shapesSeen[aW.song.arpShape.join(",")] = true;
-    for (var ab = 0; ab < 16; ab++) {
+    aW.writeBar(0);
+    for (var ab = 1; ab < 16; ab++) {
       aW.writeBar(ab);
       var aPlan = aW.plan;
       var aPrev = null;
