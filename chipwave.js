@@ -999,6 +999,19 @@
       var leadBus = this.leadBus = ac.createGain();
       leadBus.gain.value = 1;
       leadBus.connect(lp);
+
+      /* Channel stability: these nodes sum mono and stereo voices. Pin them
+       * to explicit stereo so the computed channel count never changes when
+       * voices start or stop (that recompute clicks and logs the browser's
+       * "channel count changes" warning, usually at track start). Mono
+       * inputs are up-mixed to both channels instead. */
+      var summing = [bus, duck, hp, lp, wet, lp2, bassBus, leadBus, vinyl];
+      for (var sn = 0; sn < summing.length; sn++) {
+        if ("channelCount" in summing[sn]) {
+          summing[sn].channelCount = 2;
+          summing[sn].channelCountMode = "explicit";
+        }
+      }
       return ac;
     },
 
