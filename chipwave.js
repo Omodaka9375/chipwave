@@ -103,12 +103,12 @@
   /* Per-track lead instruments: waveform, envelope shape, filter feel,
    * articulation and octave bias. Keeps each track's lead distinct. */
   var LEAD_VOICES = {
-    square: { wave: "w50", alt: "w25", at: 0.006, dec: 0.12, sus: 0.48, rel: 0.025, cut: 1.0,  q: 0.35, gate: 0.92, vib: 10, slide: 0.30, oct: 0,   gain: 1.00 },
-    pluck:  { wave: "w25", alt: "w12", at: 0.003, dec: 0.07, sus: 0.14, rel: 0.020, cut: 0.92, q: 0.70, gate: 0.62, vib: 0,  slide: 0.12, oct: 0,   gain: 1.12 },
-    saw:    { wave: "saw", alt: "w25", at: 0.008, dec: 0.14, sus: 0.56, rel: 0.030, cut: 0.76, q: 0.65, gate: 0.95, vib: 12, slide: 0.42, oct: 0,   gain: 0.95 },
-    flute:  { wave: "tri", alt: "tri", at: 0.024, dec: 0.16, sus: 0.72, rel: 0.060, cut: 0.62, q: 0.25, gate: 0.98, vib: 15, slide: 0.48, oct: 0,   gain: 1.25 },
-    bell:   { wave: "bell", alt: "w25", at: 0.002, dec: 0.18, sus: 0.08, rel: 0.080, cut: 0.88, q: 0.45, gate: 0.85, vib: 0,  slide: 0.05, oct: 0,   gain: 1.08 },
-    brass:  { wave: "w25", alt: "saw", at: 0.022, dec: 0.14, sus: 0.66, rel: 0.035, cut: 0.82, q: 0.80, gate: 0.94, vib: 8,  slide: 0.22, oct: -12, gain: 0.98 }
+    square: { wave: "w50", alt: "w25", at: 0.006, dec: 0.12, sus: 0.48, rel: 0.025, cut: 1.0,  q: 0.35, gate: 0.92, vib: 10, slide: 0.30, oct: 0,   gain: 0.95 },
+    pluck:  { wave: "w25", alt: "w12", at: 0.003, dec: 0.07, sus: 0.14, rel: 0.020, cut: 0.92, q: 0.70, gate: 0.62, vib: 0,  slide: 0.12, oct: 0,   gain: 1.00 },
+    saw:    { wave: "saw", alt: "w25", at: 0.008, dec: 0.14, sus: 0.56, rel: 0.030, cut: 0.76, q: 0.65, gate: 0.95, vib: 12, slide: 0.42, oct: 0,   gain: 0.92 },
+    flute:  { wave: "tri", alt: "tri", at: 0.024, dec: 0.16, sus: 0.72, rel: 0.060, cut: 0.62, q: 0.25, gate: 0.98, vib: 15, slide: 0.48, oct: 0,   gain: 1.08 },
+    bell:   { wave: "bell", alt: "w25", at: 0.002, dec: 0.18, sus: 0.08, rel: 0.080, cut: 0.88, q: 0.45, gate: 0.85, vib: 0,  slide: 0.05, oct: 0,   gain: 0.98 },
+    brass:  { wave: "w25", alt: "saw", at: 0.022, dec: 0.14, sus: 0.66, rel: 0.035, cut: 0.82, q: 0.80, gate: 0.94, vib: 8,  slide: 0.22, oct: -12, gain: 0.94 }
   };
   var GENRE_LEADS = {
     lofi:   [["flute", 4], ["bell", 3], ["pluck", 2], ["square", 1]],
@@ -1284,17 +1284,17 @@
       for (i = 0; i < plan.pad.length; i++) if (plan.pad[i].pos === pos) this.vPad(plan.pad[i], t, sd);
       for (i = 0; i < plan.trem.length; i++) if (plan.trem[i].pos === pos) this.vTrem(plan.trem[i], t, sd);
       for (i = 0; i < plan.bass.length; i++) if (plan.bass[i].pos === pos) this.vBass(plan.bass[i], t, sd);
-      for (i = 0; i < plan.arp.length; i++) if (plan.arp[i].pos === pos) this.vTone(this.w25, plan.arp[i], t, sd, 0.055 * (plan.arp[i].vel || 1), -0.2, true, false);
+      for (i = 0; i < plan.arp.length; i++) if (plan.arp[i].pos === pos) this.vTone(this.w25, plan.arp[i], t, sd, 0.08 * (plan.arp[i].vel || 1), -0.2, true, false);
       for (i = 0; i < plan.lead.length; i++) {
         if (plan.lead[i].pos !== pos) continue;
         var ln = plan.lead[i];
-        this.vTone(this[ln.wave], ln, t, sd, 0.13 * ln.gain * (ln.twin ? 0.62 : 1), ln.pan, true, true);
+        this.vTone(this[ln.wave], ln, t, sd, 0.105 * ln.gain * (ln.twin ? 0.62 : 1), ln.pan, true, true);
         /* Detuned unison: the same line a few cents apart, chip chorus.
          * Each voice ducks so the pair sums to one lead. Busy sections set
          * twin false, so the sprint never doubles. */
         if (ln.twin) {
           var twin = { pos: ln.pos, n: ln.n, steps: ln.steps, gain: ln.gain, wave: ln.wave, pan: -ln.pan, slideFrom: ln.slideFrom, vib: ln.vib, cents: 9 };
-          this.vTone(this[ln.wave], twin, t, sd, 0.13 * ln.gain * 0.62, twin.pan, true, true);
+          this.vTone(this[ln.wave], twin, t, sd, 0.105 * ln.gain * 0.62, twin.pan, true, true);
         }
       }
       for (i = 0; i < plan.drums.length; i++) if (plan.drums[i].pos === pos) this.vDrum(plan.drums[i], t);
